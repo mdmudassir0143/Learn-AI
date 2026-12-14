@@ -1,0 +1,89 @@
+import { expect, test, type Page } from "@playwright/test";
+import { lesson as one } from "../src/content/lessons/001";
+
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png`, fullPage: true });
+const option = (page: Page, ask: string, text: string) => page.getByRole("group", { name: ask, exact: true }).getByRole("button", { name: text, exact: true });
+
+test("do lesson 1 from start to finish, with real Python, and find it saved", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  page.on("pageerror", (e) => problems.push(String(e)));
+  await page.goto("/");
+  await shot(page, "home");
+  await page.getByRole("link", { name: "Start lesson" }).click();
+  for (const [i, t] of one.topics.entries()) {
+    await expect(page.getByRole("heading", { name: t.head })).toBeVisible();
+    await page.getByRole("button", { name: "Show next step" }).click();
+    await option(page, t.q.ask, t.q.options[(t.q.right + 1) % t.q.options.length]).click();
+    await expect(page.getByText("Not quite. Try another answer.")).toBeVisible();
+    await option(page, t.q.ask, t.q.options[t.q.right]).click();
+    if (i === 2) await shot(page, "learn");
+    await page.getByRole("button", { name: i < 2 ? "Next topic" : "Next: recap" }).click();
+  }
+  await page.getByRole("button", { name: "Add these to my notes" }).click();
+  await shot(page, "recap");
+  await page.getByRole("button", { name: "Next: Code" }).click();
+
+  const box = page.getByLabel("payment.py");
+  await page.getByRole("button", { name: "Run program" }).click();
+  await expect(page.getByText("Create a variable named total.")).toBeVisible({ timeout: 90_000 });
+  await box.fill("price = 450\nfee = 15\nwhile True:\n    pass");
+  await page.getByRole("button", { name: "Run program" }).click();
+  await expect(page.getByText("Stopped after 10 seconds")).toBeVisible({ timeout: 60_000 });
+  await box.fill("price = 450\nfee = 15\ntotal = price + fee");
+  await box.press("End"); await box.press("Enter"); await box.pressSequentially("print(total)");
+  await page.getByRole("button", { name: "Run program" }).click();
+  await expect(page.getByText("Correct.", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await shot(page, "code");
+  await page.getByRole("button", { name: "Next: Build" }).click();
+  for (const t of one.build.tasks) await page.getByLabel(t).check();
+  await page.getByLabel("Paste what your terminal printed").fill("Tea 20");
+  await shot(page, "build");
+  await page.getByRole("button", { name: "Next: Check" }).click();
+  await option(page, one.check[0].ask, one.check[0].options[one.check[0].right]).click();
+  await page.getByRole("button", { name: "Next: Finish" }).click();
+  await page.getByLabel(one.explain).fill("Each project keeps its own packages.");
+  await expect(page.getByRole("button", { name: "Finish lesson" })).toBeDisabled();
+  await page.getByRole("button", { name: "Check is not finished" }).click();
+  await option(page, one.check[1].ask, one.check[1].options[one.check[1].right]).click();
+  await page.getByRole("button", { name: "Next: Finish" }).click();
+  await page.getByRole("button", { name: "Finish lesson" }).click();
+  await expect(page.getByRole("heading", { name: "Lesson 1 is done" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("1 of 130 lessons")).toBeVisible();
+  await page.getByRole("link", { name: "Start lesson 2" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Conditions, loops and reading user input" })).toBeVisible();
+  await page.getByRole("link", { name: "Practice" }).first().click();
+  await expect(page.getByText("Question 1 of 3: Python setup")).toBeVisible();
+  for (const q of one.practice) { await option(page, q.ask, q.options[q.right]).click(); await page.getByRole("button", { name: /Next question|See results/ }).click(); }
+  await expect(page.getByText("3 of 3 correct")).toBeVisible();
+  await expect(page.locator(".skill", { hasText: "Python setup" })).toContainText("Mastered");
+  await shot(page, "practice");
+  await page.getByRole("link", { name: "Notes" }).first().click();
+  await expect(page.getByText("Each project keeps its own packages.")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("lessons open in order, and a preview can be read but not finished", async ({ page }) => {
+  await page.goto("/lesson/3");
+  await expect(page.getByText("This lesson opens when you finish lesson 2.")).toBeVisible();
+  await page.goto("/lesson/18");
+  await expect(page.getByText("This is a preview.")).toBeVisible();
+  await page.getByRole("button", { name: /^Code/ }).click();
+  for (const name of ["Give me a hint", "Another hint", "Another hint", "Show me the answer"]) await page.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Run test" }).click();
+  await expect(page.getByText("1 passed")).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("button", { name: /^Finish/ }).click();
+  await expect(page.getByRole("button", { name: "Finish lesson" })).toBeDisabled();
+});
+
+test("fits a phone, with no sideways scrolling", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true, baseURL: "http://localhost:3100" })).newPage();
+  for (const path of ["/", "/lesson/1", "/lesson/18", "/course", "/practice", "/projects", "/notes", "/library", "/account"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
+    await shot(page, "phone" + path.replaceAll("/", "-"));
+  }
+});

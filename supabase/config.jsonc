@@ -1,0 +1,21 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "learning",
+  "auth": {
+    // Change to the public address when the site goes online, and keep localhost in the list below.
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": ["http://localhost:3000"],
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    // Sign-in is with Google only.
+    "email": { "enabled": false },
+    "external": {
+      "google": {
+        "enabled": true,
+        // Both values come from .env.local, which Git ignores.
+        "client_id": "env(GOOGLE_CLIENT_ID)",
+        "secret": "env(GOOGLE_CLIENT_SECRET)"
+      }
+    }
+  }
+}
