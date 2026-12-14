@@ -1,5 +1,7 @@
 # Learning site
 
+Live at https://learn-ai-bice.vercel.app. Every push to `main` on GitHub publishes it again.
+
 A self-paced AI engineering course: 130 lessons planned, lessons 1 to 4 written, 18 and 19 as previews.
 
 ## Start it on this computer
@@ -29,7 +31,7 @@ npx supabase config push
 npx supabase db push --remote
 ```
 
-To put the site online, deploy this folder with the two `NEXT_PUBLIC_` settings, add its address to `supabase/config.jsonc`, push, and add it in the Google client too.
+If the public address changes, update it in `supabase/config.jsonc` and push the rules again. The Vercel project needs the two `NEXT_PUBLIC_` settings.
 
 ## Add a lesson
 
