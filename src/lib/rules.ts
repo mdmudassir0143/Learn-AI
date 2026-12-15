@@ -73,3 +73,17 @@ export function pickPractice(lessons: Summary[], progress: Record<number, Progre
     .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""))
     .slice(0, count);
 }
+
+/** Days before a practised question is due again. */
+export const PRACTICE_GAP_DAYS = 3;
+
+/** How many questions from finished lessons are waiting: never asked, or last asked PRACTICE_GAP_DAYS or more ago. */
+export function duePractice(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): number {
+  const last = new Map<string, string>();
+  for (const a of answers) if ((last.get(a.question) ?? "") < a.answered_at) last.set(a.question, a.answered_at);
+  const since = now - PRACTICE_GAP_DAYS * 86_400_000;
+  return lessons
+    .filter((l) => progress[l.n]?.finished_at)
+    .flatMap((l) => l.practice.map((_, i) => questionId(l.n, i)))
+    .filter((id) => !last.has(id) || Date.parse(last.get(id)!) <= since).length;
+}

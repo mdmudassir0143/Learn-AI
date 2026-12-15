@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { TOTAL } from "@/lib/course";
 import { Lessons, useLearn, useSnapshot } from "@/lib/learn";
-import { pickPractice, type Summary } from "@/lib/rules";
+import { duePractice, type Summary } from "@/lib/rules";
 import { tryAgain } from "@/lib/session";
 import { SignIn } from "./SignIn";
 
@@ -22,7 +22,7 @@ export function Shell({ written, previews, children }: { written: Summary[]; pre
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const path = usePathname(), L = useLearn(), { finished } = L, due = pickPractice(L.written, L.progress, L.answers).length;
+  const path = usePathname(), L = useLearn(), { finished } = L, due = duePractice(L.written, L.progress, L.answers);
   const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/lesson") || path.startsWith("/review") : path === href);
   return (
     <div className="app">
@@ -31,7 +31,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           {TABS.map(([href, name, icon]) => (
             <Link key={href} href={href} aria-current={active(href) ? "page" : undefined}>
               <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
-              <span>{name}</span>{href === "/practice" && due > 0 && <span className="due" aria-label={`${due} questions waiting`}>{due}</span>}
+              <span>{name}</span>{href === "/practice" && due > 0 && <span className="due" aria-label={`${due} questions due`}>{due}</span>}
             </Link>
           ))}
         </nav>

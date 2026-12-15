@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { TOTAL, WEEKS, withProduct } from "@/lib/course";
-import { canFinish, EMPTY, isOpen, nextLesson, pickPractice, skillLevels, stepDone } from "@/lib/rules";
+import { canFinish, duePractice, EMPTY, isOpen, nextLesson, pickPractice, skillLevels, stepDone } from "@/lib/rules";
 import type { Lesson, Progress } from "@/lib/types";
 
 const q = { ask: "?", options: ["a", "b"], right: 1, why: "" };
@@ -58,4 +58,13 @@ test("practice only uses finished lessons and asks the oldest first", () => {
 test("each learner's own product name is shown", () => {
   expect(withProduct("Production AI and {product}", " Acme ")).toBe("Production AI and Acme");
   expect(withProduct("{product} component", "")).toBe("your product component");
+});
+
+test("practice counts only questions that are due", () => {
+  const ls = [lesson(1), lesson(2)], now = Date.parse("2026-01-10T12:00:00Z");
+  const at = (question: string, day: string) => ({ question, correct: true, answered_at: `2026-01-${day}T12:00:00Z` });
+  expect(duePractice(ls, {}, [], now)).toBe(0);
+  expect(duePractice(ls, { 1: done, 2: done }, [], now)).toBe(4);
+  expect(duePractice(ls, { 1: done, 2: done }, [at("1-0", "10"), at("1-1", "09"), at("2-0", "10")], now)).toBe(1);
+  expect(duePractice(ls, { 1: done }, [at("1-0", "07"), at("1-1", "10")], now)).toBe(1);
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PROJECTS, TOTAL } from "@/lib/course";
 import { useLearn } from "@/lib/learn";
-import { EMPTY, pickPractice, started, STEPS } from "@/lib/rules";
+import { duePractice, EMPTY, started, STEPS } from "@/lib/rules";
 import s from "./Home.module.css";
 
 /** The entrance plays on the first visit to Home in a tab, not on every return. */
@@ -15,7 +15,7 @@ const Chev = () => <svg aria-hidden className={s.chev} width="18" height="18" vi
 
 export function Home() {
   const L = useLearn(), { week, next, finished, toReview } = L, first = week.lessons[0].n;
-  const p = L.progress[next] ?? EMPTY, questions = pickPractice(L.written, L.progress, L.answers).length;
+  const p = L.progress[next] ?? EMPTY, questions = duePractice(L.written, L.progress, L.answers);
   const project = PROJECTS[week.n <= 4 ? 0 : week.n <= 10 ? 1 : week.n <= 17 ? 2 : week.n <= 21 ? 3 : 4];
   const got = project.evidence.filter((_, i) => L.evidence[`${project.id}-${i}`]?.done).length;
   const [enter] = useState(() => !entered);
@@ -74,7 +74,7 @@ export function Home() {
         <aside className={s.aside}>
           <section className={`${s.card} ${s.check}`}>
             <div className={s.head}><span className={s.chip}><svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2M20 3v5h-5" /></svg></span><h2>Keep it fresh</h2></div>
-            <p>{questions ? `${questions} quick questions on lessons you finished.` : "Practice opens when you finish your first lesson."}</p>
+            <p>{!finished.size ? "Practice opens when you finish your first lesson." : questions ? `${questions} quick ${questions === 1 ? "question is" : "questions are"} due on lessons you finished.` : "You're up to date. Questions come back a few days after you answer them."}</p>
             {questions > 0 && <Link className="btn dark" href="/practice">Practice now</Link>}
           </section>
           <section className={`${s.card} ${s.build}`}>

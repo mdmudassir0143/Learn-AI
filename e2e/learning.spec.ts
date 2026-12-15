@@ -54,10 +54,12 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   await expect(page.getByText("1 of 130 lessons")).toBeVisible();
   await page.getByRole("link", { name: "Start lesson 2" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Conditions, loops and reading user input" })).toBeVisible();
+  await expect(page.getByLabel("3 questions due")).toBeVisible();
   await page.getByRole("link", { name: "Practice" }).first().click();
   await expect(page.getByText("Question 1 of 3: Python setup")).toBeVisible();
   for (const q of one.practice) { await option(page, q.ask, q.options[q.right]).click(); await page.getByRole("button", { name: /Next question|See results/ }).click(); }
   await expect(page.getByText("3 of 3 correct")).toBeVisible();
+  await expect(page.locator(".tabs .due")).toHaveCount(0);
   await expect(page.locator(".skill", { hasText: "Python setup" })).toContainText("Mastered");
   await shot(page, "practice");
   await page.getByRole("link", { name: "Notes" }).first().click();
