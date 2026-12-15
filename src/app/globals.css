@@ -86,10 +86,12 @@ code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
 .path .what a, .path .what strong { display: block; font-weight: 700; color: var(--ink); }
 
 .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; scroll-margin-top: 16px; }
-.steps button { padding: 0 0 8px; border: 0; background: none; text-align: left; }
-.steps i { display: block; height: 8px; border-radius: 4px; background: var(--line); margin-bottom: 10px; }
+.steps button { padding: 10px 12px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--tint); text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.steps button:hover { border-color: color-mix(in srgb, var(--tone) 40%, transparent); }
+.steps i { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--tone) 22%, white); margin-bottom: 10px; }
 .steps span { display: block; font-size: clamp(14px, 1.6vw, 17px); }
 .steps small { font-size: 14px; color: var(--soft); }
+.steps [aria-current] { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone); }
 .steps [aria-current] span { font-weight: 700; }
 .panel { min-height: 460px; border-radius: 20px; padding: clamp(18px, 3.2vw, 38px); display: flex; flex-direction: column; gap: 24px; }
 .panel > footer { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
@@ -174,6 +176,7 @@ code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
   .acct { margin: 0; padding: 8px 14px; }
   .main { padding-bottom: 104px; }
   .topics, .steps small, .intro .squares { display: none; }
+  .steps button { padding: 8px 8px 10px; }
   .intro { flex: 0 0 100%; }
   .learn > .body { flex-basis: 100%; }
   pre, .walk { font-size: 13px; }

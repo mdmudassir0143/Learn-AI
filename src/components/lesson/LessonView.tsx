@@ -38,7 +38,7 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
       <nav className="steps" ref={top} aria-label="Lesson steps">
         {STEPS.map((name, i) => {
           const ready = i < 4 ? stepDone(lesson, p, i) : done;
-          return <button key={name} aria-current={i === step ? "step" : undefined} aria-label={`${name}, ${ready ? "done" : LOOK[i][0]}`} onClick={() => go({ step: i })}>
+          return <button key={name} aria-current={i === step ? "step" : undefined} aria-label={`${name}, ${ready ? "done" : LOOK[i][0]}`} style={{ "--tone": LOOK[i][1], "--tint": LOOK[i][2] } as React.CSSProperties} onClick={() => go({ step: i })}>
             <i style={ready || i === step ? { background: LOOK[i][1] } : undefined} /><span>{name}</span><small>{ready ? "Done" : LOOK[i][0]}</small></button>;
         })}
       </nav>
