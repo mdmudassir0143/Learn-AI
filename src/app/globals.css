@@ -1,4 +1,4 @@
-:root { --ink: #1b1f3b; --soft: #4a4f6a; --blue: #2f55d4; --sky: #5ba3e6; --orange: #ee8f43; --pink: #e284ab; --side: #eef0f7; --line: #d3d7e6; --edge: #8b8fa6; --pick: #e4eafc; --ground: #f6f7fb; --panel: #eef0f7; --blue-deep: #2446b8; --blue-pressed: #1d3a9c; --on-blue: #f6f7fb; --alert-ground: #fdebdb; --step-learn: #5ba3e6; --step-code: #2f55d4; --step-build: #ee8f43; --step-check: #e284ab; --step-finish: #1b1f3b; --hairline-mid-tone: #8b8fa6; --hairline-lo-tone: #c3c7d9; --term-ground: #1b1f3b; --term-raised: #262c56; --term-edge: #8fc0ef; --term-hi: #f5a05a; --term-mid: #7d8ce0; --term-lo: #3d4680; --term-text: #c9cde0; --term-finish: #eef0f7; --shadow-near: rgb(27 31 59 / 0.08); --shadow-far: rgb(27 31 59 / 0.12); --code-kw: #f0a8c8; --code-fn: #8fc0ef; --code-var: #b9c2ff; --code-op: #d6d9e8; --code-num: #f5a05a; --code-str: #f3c873; --paper-dot: #d9dcea; --term-dot: #2a3060; --mono: ui-monospace, Menlo, Consolas, monospace; }
+:root { --ink: #1b1f3b; --soft: #4a4f6a; --blue: #2f55d4; --sky: #5ba3e6; --orange: #ee8f43; --pink: #e284ab; --side: #eef0f7; --line: #d3d7e6; --edge: #8b8fa6; --pick: #e4eafc; --ground: #f6f7fb; --panel: #eef0f7; --blue-deep: #2446b8; --blue-pressed: #1d3a9c; --on-blue: #f6f7fb; --alert-ground: #fdebdb; --step-learn: #5ba3e6; --step-code: #2f55d4; --step-build: #ee8f43; --step-check: #e284ab; --step-finish: #1b1f3b; --hairline-mid-tone: #8b8fa6; --hairline-lo-tone: #c3c7d9; --term-ground: #1b1f3b; --term-raised: #262c56; --term-edge: #8fc0ef; --term-hi: #f5a05a; --term-mid: #7d8ce0; --term-lo: #3d4680; --term-text: #c9cde0; --term-finish: #eef0f7; --shadow-near: rgb(27 31 59 / 0.08); --shadow-far: rgb(27 31 59 / 0.12); --code-kw: #f0a8c8; --code-fn: #8fc0ef; --code-var: #b9c2ff; --code-op: #d6d9e8; --code-num: #f5a05a; --code-str: #f3c873; --paper-dot: #d9dcea; --term-dot: #2a3060; --muted: #646988; --saved: #3aa76d; --hero-dot: #3a5fdc; --hero-faint: rgb(246 247 251 / 0.18); --hero-line: rgb(246 247 251 / 0.3); --check-tint: #fdf0f4; --check-edge: #f6d5e2; --check-chip: #f9d9e6; --check-ink: #a3385f; --build-tint: #fdf3ea; --build-edge: #f7dcc4; --build-chip: #fbe2cc; --build-ink: #a5561a; --build-soft: #f3d4b8; --row-hover: #f3f5fb; --ring: rgb(245 160 90 / 0.7); --ring-out: rgb(245 160 90 / 0); --ease-entrance: cubic-bezier(0.24, 1, 0.4, 1); --mono: ui-monospace, Menlo, Consolas, monospace; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { overflow-x: clip; }
 html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
@@ -44,6 +44,12 @@ code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
 .tabs a { min-height: 46px; padding: 0 14px; border-radius: 10px; color: var(--ink); font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 12px; }
 .tabs a[aria-current] { background: var(--ink); color: #fff; }
 .tabs svg { flex: none; }
+.tabs a { transition: background-color 120ms ease-out; }
+.tabs a:not([aria-current]):hover { background: var(--pick); }
+.tabs .due { margin-left: auto; min-width: 24px; padding: 0 8px; border-radius: 12px; background: var(--check-chip); color: var(--check-ink); font-size: 13px; line-height: 24px; text-align: center; }
+.tabs a[aria-current] .due { background: var(--on-blue); color: var(--ink); }
+.saved { display: flex; align-items: center; gap: 8px; }
+.saved .ok { width: 8px; height: 8px; border-radius: 4px; background: var(--saved); flex: none; }
 .sum { padding: 0 14px; display: flex; flex-direction: column; gap: 8px; }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bar span { display: block; height: 8px; background: var(--blue); }

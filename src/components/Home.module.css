@@ -1,0 +1,117 @@
+/* Hallmark · v2.0.0 · built: the project · redesign: polish (home only, layout kept) · brand: kept · signature: the 130 lesson squares, done in white and next in orange · motion: Astryx timings (fast 175, medium 410, slow 975) on ease-entrance; one entrance per visit */
+
+.hero {
+  background-color: var(--blue);
+  background-image: radial-gradient(circle, var(--hero-dot) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  color: var(--on-blue);
+  border-radius: 20px;
+  padding: clamp(24px, 4vw, 44px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px 48px;
+}
+.copy { flex: 999 1 280px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.where { font-size: 15px; opacity: 0.88; }
+.copy h1 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.04; max-width: 18ch; text-wrap: balance; }
+.text { font-size: 17px; opacity: 0.92; max-width: 46ch; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; width: 100%; max-width: 380px; font-size: 13px; }
+.steps li { flex: 1; display: flex; flex-direction: column; gap: 8px; opacity: 0.64; }
+.steps li::before { content: ""; height: 4px; border-radius: 2px; background: var(--hero-line); }
+.steps .past { opacity: 1; }
+.steps .past::before { background: var(--sky); }
+.steps .here { opacity: 1; font-weight: 700; }
+.steps .here::before { background: var(--on-blue); transform-origin: left; }
+
+.go {
+  margin-top: 8px;
+  min-height: 56px;
+  padding: 0 24px 0 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  background: var(--on-blue);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 120ms ease-out, transform 80ms ease-out;
+}
+.go:hover { background: var(--pick); }
+.go:active { transform: scale(0.98); }
+.go:focus-visible { outline: 3px solid var(--on-blue); outline-offset: 3px; }
+
+.map { flex: 1 1 250px; max-width: 320px; display: flex; flex-direction: column; gap: 10px; }
+.squares { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; }
+.squares span { aspect-ratio: 1; border-radius: 4px; background: var(--hero-faint); }
+.squares .done { background: var(--on-blue); }
+.squares .now { background: var(--orange); }
+.key { display: flex; gap: 16px; font-size: 13px; opacity: 0.88; }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+.key span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--on-blue); }
+.key .keyNow::before { background: var(--orange); }
+
+.home { display: flex; flex-wrap: wrap; gap: 36px 56px; }
+.week { flex: 999 1 400px; display: flex; flex-direction: column; gap: 8px; }
+.week h2 { font-size: 26px; }
+.skip { font-size: 15px; color: var(--soft); }
+.path { list-style: none; padding: 0; margin: 12px 0 0; }
+.path li { display: flex; gap: 16px; }
+.rail { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; }
+.dot { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); background: var(--ground); display: grid; place-items: center; font-weight: 700; color: var(--muted); box-sizing: border-box; }
+.tail { flex: 1; width: 4px; min-height: 24px; background: var(--line); }
+.path li:last-child .tail { display: none; }
+.path .now .dot { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
+.path .done .dot { border-color: var(--blue); background: var(--pick); color: var(--blue); }
+.path .done .tail { background: var(--blue); }
+.what { flex: 1; min-width: 0; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; display: flex; align-items: center; gap: 12px; transition: background-color 120ms ease-out; }
+.what > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.what a, .what strong { font-weight: 700; color: var(--ink); text-decoration: none; }
+.what a::after { content: ""; position: absolute; inset: 0; }
+.what { position: relative; }
+.what a:focus-visible { outline: none; }
+.what:has(a:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.what span { font-size: 15px; color: var(--muted); }
+.path .now .what span { color: var(--blue); }
+.path li:not(.now):not(.done) .what strong { color: var(--muted); }
+.chev { margin-left: auto; flex: none; opacity: 0; transition: transform 175ms var(--ease-entrance), opacity 175ms ease-out; }
+.what:has(a):hover { background: var(--row-hover); }
+.what:has(a):hover .chev, .what:has(a:focus-visible) .chev { opacity: 1; transform: translateX(2px); }
+
+.aside { flex: 1 1 270px; display: flex; flex-direction: column; gap: 20px; }
+.card { border-radius: 16px; padding: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border: 1px solid; }
+.card h2 { font-size: 21px; }
+.card p { color: var(--soft); }
+.head { display: flex; align-items: center; gap: 12px; }
+.chip { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.check { background: var(--check-tint); border-color: var(--check-edge); }
+.check .chip { background: var(--check-chip); color: var(--check-ink); }
+.build { background: var(--build-tint); border-color: var(--build-edge); }
+.build .chip { background: var(--build-chip); color: var(--build-ink); }
+.meter { display: flex; gap: 8px; width: 100%; }
+.meter span { flex: 1; height: 6px; border-radius: 3px; background: var(--build-soft); }
+.meter .got { background: var(--orange); }
+
+/* one entrance per visit */
+.enter .copy, .enter .map, .enter .week, .enter .aside { animation: rise 410ms var(--ease-entrance) both; }
+.enter .week { animation-delay: 120ms; }
+.enter .aside { animation-delay: 200ms; }
+.enter .squares span { animation: pop 310ms var(--ease-entrance) both; }
+.enter .steps .here::before { animation: fill 975ms var(--ease-entrance) 300ms both; }
+.squares .ring { animation: ring 975ms var(--ease-entrance) 1.1s 2; }
+.enter .squares .ring { animation: pop 310ms var(--ease-entrance) both, ring 975ms var(--ease-entrance) 1.1s 2; }
+.squares .fresh { animation: settle 975ms var(--ease-entrance) 600ms both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes fill { from { transform: scaleX(0); } }
+@keyframes ring { from { box-shadow: 0 0 0 0 var(--ring); } to { box-shadow: 0 0 0 8px var(--ring-out); } }
+@keyframes settle { from { background: var(--hero-faint); transform: scale(0.8); } }
+
+@media (max-width: 480px) { .week { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero *, .home * { animation: none !important; transition: none !important; }
+}

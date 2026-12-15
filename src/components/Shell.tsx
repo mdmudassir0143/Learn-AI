@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { TOTAL } from "@/lib/course";
 import { Lessons, useLearn, useSnapshot } from "@/lib/learn";
-import type { Summary } from "@/lib/rules";
+import { pickPractice, type Summary } from "@/lib/rules";
 import { tryAgain } from "@/lib/session";
 import { SignIn } from "./SignIn";
 
@@ -22,7 +22,7 @@ export function Shell({ written, previews, children }: { written: Summary[]; pre
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const path = usePathname(), { finished } = useLearn();
+  const path = usePathname(), L = useLearn(), { finished } = L, due = pickPractice(L.written, L.progress, L.answers).length;
   const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/lesson") || path.startsWith("/review") : path === href);
   return (
     <div className="app">
@@ -31,7 +31,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           {TABS.map(([href, name, icon]) => (
             <Link key={href} href={href} aria-current={active(href) ? "page" : undefined}>
               <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
-              <span>{name}</span>
+              <span>{name}</span>{href === "/practice" && due > 0 && <span className="due" aria-label={`${due} questions waiting`}>{due}</span>}
             </Link>
           ))}
         </nav>
@@ -51,5 +51,5 @@ function SaveStatus() {
   const { sync, status } = useSnapshot();
   if (sync === "failed") return <p className="small" role="status">Not saved to your account yet. Your work is safe on this device. <button className="link" onClick={tryAgain}>Try again</button></p>;
   if (sync === "full") return <p className="small" role="alert">This browser can&apos;t store more. Your newest changes may be lost if you close the page.</p>;
-  return <p className="small soft" role="status">{sync === "saving" ? "Saving" : status === "device" ? "Saved on this device only" : "Saved"}</p>;
+  return <p className="small soft saved" role="status">{sync !== "saving" && status !== "device" && <span className="ok" aria-hidden />}{sync === "saving" ? "Saving" : status === "device" ? "Saved on this device only" : "Saved to your account"}</p>;
 }
