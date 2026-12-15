@@ -65,11 +65,17 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   expect(problems).toEqual([]);
 });
 
-test("lessons open in order, and a preview can be read but not finished", async ({ page }) => {
+test("lessons open in order, and a pytest exercise runs in the browser", async ({ page }) => {
   await page.goto("/lesson/3");
   await expect(page.getByText("This lesson opens when you finish lesson 2.")).toBeVisible();
   await page.goto("/lesson/18");
-  await expect(page.getByText("This is a preview.")).toBeVisible();
+  await expect(page.getByText("This lesson opens when you finish lesson 17.")).toBeVisible();
+  await page.evaluate(() => {
+    const at = "2026-12-10T10:00:00Z", recs: Record<string, unknown> = {};
+    for (let i = 1; i <= 17; i++) recs[`lesson_progress|${i}`] = { v: { finished_at: at, explanation: "x" }, at: { finished_at: at, explanation: at } };
+    localStorage.setItem("learn:device", JSON.stringify({ recs, unsent: {} }));
+  });
+  await page.reload();
   await page.getByRole("button", { name: /^Code/ }).click();
   for (const name of ["Give me a hint", "Another hint", "Another hint", "Show me the answer"]) await page.getByRole("button", { name }).click();
   await page.getByRole("button", { name: "Run test" }).click();
