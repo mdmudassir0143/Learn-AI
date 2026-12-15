@@ -1,32 +1,178 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { savePractice, useLearn } from "@/lib/learn";
-import { LEVELS, pickPractice, skillLevels } from "@/lib/rules";
+import { daysUntilNext, LEVELS, PRACTICE_GAP_DAYS, practiceQueue, skillLevels, type PracticeItem } from "@/lib/rules";
 import { Quiz } from "./Quiz";
+import s from "./Practice.module.css";
+
+type Round = { items: PracticeItem[]; picks: number[]; before: Record<string, number> };
+
+const list = (names: string[]) => names.length <= 3 ? names.join(", ").replace(/, ([^,]*)$/, " and $1") : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+const days = (n: number) => n === 1 ? "tomorrow" : `in ${n} days`;
 
 export function Practice() {
   const L = useLearn();
-  const fresh = () => pickPractice(L.written, L.progress, L.answers);
-  const [round, setRound] = useState(fresh), [at, setAt] = useState(0), [picked, setPicked] = useState<number>(), [right, setRight] = useState(0);
-  const item = round[at];
-  const pick = (i: number) => {
-    if (picked !== undefined) return;
-    const correct = i === item.q.right;
-    setPicked(i); if (correct) setRight(right + 1);
-    savePractice({ question: item.id, correct, answered_at: new Date().toISOString() });
+  const queue = practiceQueue(L.written, L.progress, L.answers), due = queue.filter((i) => i.due);
+  const levels = skillLevels(L.written, L.progress, L.answers);
+  const [size, setSize] = useState(4), [skill, setSkill] = useState("");
+  const [round, setRound] = useState<Round | null>(null), [at, setAt] = useState(0);
+
+  const begin = (items: PracticeItem[]) => {
+    setRound({ items, picks: [], before: Object.fromEntries(levels.map((l) => [l.name, l.level])) });
+    setAt(0);
   };
+  const item = round?.items[at], picked = round && item ? round.picks[at] : undefined;
+  const pick = (i: number) => {
+    if (!round || !item || picked !== undefined) return;
+    const picks = [...round.picks]; picks[at] = i;
+    setRound({ ...round, picks });
+    savePractice({ question: item.id, correct: i === item.q.right, answered_at: new Date().toISOString() });
+  };
+
+  // Keys 1 to 4 answer the question on screen, unless the learner is typing somewhere.
+  useEffect(() => {
+    if (!item || picked !== undefined) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= item.q.options.length) pick(n - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const intro = <div><h1>Practice</h1><p className="read" style={{ marginTop: 8 }}>Questions from lessons you finished come back a few days after you answer them, so they stick.</p></div>;
+
   return (
     <div className="col gap">
-      <div><h1>Practice</h1><p className="read" style={{ marginTop: 8 }}>Short questions on lessons you finished. Two right answers in a row raise a skill one level, and two wrong answers in a row lower it.</p></div>
-      <section className="panel" style={{ background: "#fce8ef", minHeight: 0 }}>
-        {!round.length ? <><p>Practice opens when you finish your first lesson.</p><footer><Link className="btn go" href="/">Back to your path</Link></footer></>
-          : item ? <><p>Question {at + 1} of {round.length}: {item.skill}</p><Quiz key={item.id} q={item.q} picked={picked} pick={pick} once /><footer><button className="btn go" disabled={picked === undefined} onClick={() => { setAt(at + 1); setPicked(undefined); }}>{at + 1 === round.length ? "See results" : "Next question"}</button></footer></>
-          : <><h2 role="status">{right} of {round.length} correct</h2><p>Your skill levels below are up to date.</p><footer><button className="btn" onClick={() => { setRound(fresh()); setAt(0); setRight(0); }}>Practice again</button><Link className="btn go" href="/">Back to your path</Link></footer></>}
-      </section>
-      <section><h2 style={{ marginBottom: 8 }}>Your skills</h2>
-        {skillLevels(L.written, L.progress, L.answers).map((s) => <div key={s.name} className="skill"><strong>{s.name}</strong><span>{LEVELS[s.level]}</span><div aria-hidden>{[1, 2, 3, 4].map((n) => <i key={n} className={n <= s.level ? "on" : undefined} />)}</div></div>)}
-      </section>
+      {intro}
+      {!queue.length ? empty() : !round ? start() : item ? asking() : results()}
+      {skills()}
     </div>
   );
+
+  function empty() {
+    return <section className={s.panel}><p>Practice opens when you finish your first lesson.</p><div className={s.actions}><Link className="btn go" href="/">Back to your path</Link></div></section>;
+  }
+
+  function start() {
+    const pool = queue.filter((i) => !skill || i.skill === skill), dueHere = pool.filter((i) => i.due);
+    const all = dueHere.length || pool.length;
+    const choices = [...new Set([...[4, 10].filter((n) => n < all), all])].sort((a, b) => a - b);
+    const count = choices.includes(size) ? size : choices[0], mins = Math.max(1, Math.round(count / 2)), wait = daysUntilNext(L.written, L.progress, L.answers);
+    const names = [...new Set(queue.map((i) => i.skill))];
+    return (
+      <section className={s.panel} aria-labelledby="start-h">
+        <div>
+          <h2 id="start-h" className={s.big}>{due.length ? `${due.length} ${due.length === 1 ? "question is" : "questions are"} waiting` : "You're up to date"}</h2>
+          <p className={s.soft}>{due.length ? `From ${list([...new Set(due.map((i) => i.skill))])}.` : `${wait ? `The next ones come back ${days(wait)}. ` : ""}You can still practise any time.`}</p>
+        </div>
+        <div className={s.choose}>
+          {choices.length > 1 && <fieldset className={s.field}>
+            <legend>How many</legend>
+            <div className={s.pills}>
+              {choices.map((n) => <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>{n === all ? (dueHere.length ? `All ${n} waiting` : `All ${n}`) : n}</button>)}
+            </div>
+          </fieldset>}
+          <label className={s.field}>
+            <span>Which skill</span>
+            <select value={skill} onChange={(e) => setSkill(e.target.value)}>
+              <option value="">All skills, mixed</option>
+              {names.map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className={s.actions}>
+          <button className="btn go" onClick={() => begin(pool.slice(0, count))}>Start</button>
+          <span className={s.soft}>{count} {count === 1 ? "question" : "questions"}, about {mins} {mins === 1 ? "minute" : "minutes"}</span>
+        </div>
+      </section>
+    );
+  }
+
+  function asking() {
+    const r = round!, it = item!, wrong = picked !== undefined && picked !== it.q.right, last = at + 1 === r.items.length;
+    return (
+      <section className={s.panel} aria-label="Question">
+        <div className={s.dots} role="img" aria-label={`Question ${at + 1} of ${r.items.length}`}>
+          {r.items.map((x, i) => <i key={x.id} className={r.picks[i] === undefined ? (i === at ? s.now : undefined) : r.picks[i] === x.q.right ? s.right : s.wrong} />)}
+        </div>
+        <div className={s.meta}>
+          <p><strong>Question {at + 1} of {r.items.length}</strong><span className={s.chip}>{it.skill}</span></p>
+          <Link href={`/lesson/${it.lesson}`}>From lesson {it.lesson}</Link>
+        </div>
+        <Quiz key={it.id} q={it.q} picked={picked} pick={pick} once />
+        {wrong && <p className={s.reread}><Link href={`/lesson/${it.lesson}`}>Reread lesson {it.lesson}</Link> to go over it again.</p>}
+        <div className={s.actions}>
+          <span className={s.soft}>{picked === undefined ? `Tip: press 1 to ${it.q.options.length} to answer.` : ""}</span>
+          <button className="btn go" disabled={picked === undefined} onClick={() => setAt(at + 1)}>{last ? "See results" : "Next question"}</button>
+        </div>
+      </section>
+    );
+  }
+
+  function results() {
+    const r = round!, missed = r.items.filter((x, i) => r.picks[i] !== x.q.right), right = r.items.length - missed.length;
+    const names = [...new Set(r.items.map((x) => x.skill))];
+    const after = Object.fromEntries(levels.map((l) => [l.name, l.level]));
+    return (
+      <section className={s.panel} aria-labelledby="done-h">
+        <div role="status"><h2 id="done-h" className={s.big}>{right} of {r.items.length} right</h2></div>
+        <div className={s.two}>
+          <div className={s.box}>
+            <h3>What you answered</h3>
+            <ol className={s.review}>
+              {r.items.map((x, i) => {
+                const ok = r.picks[i] === x.q.right;
+                return <li key={x.id}><span className={ok ? s.tick : s.cross} aria-label={ok ? "Right" : "Wrong"}>{ok ? "✓" : "✗"}</span><span>{x.q.ask}{!ok && <><br /><span className={s.soft}>Answer: {x.q.options[x.q.right]}</span></>}</span></li>;
+              })}
+            </ol>
+          </div>
+          <div className={s.box}>
+            <h3>Your skills</h3>
+            {names.map((n) => {
+              const was = r.before[n] ?? 0, now = after[n] ?? 0;
+              return <p key={n} className={s.moved}><strong>{n}</strong><span className={now > was ? s.up : now < was ? s.down : s.soft}>{now === was ? `Stays ${LEVELS[now]}` : `${LEVELS[was]} → ${LEVELS[now]}`}</span></p>;
+            })}
+            <p className={s.soft}>These questions come back in {PRACTICE_GAP_DAYS} days.</p>
+          </div>
+        </div>
+        <div className={s.actions}>
+          {missed.length ? <button className="btn go" onClick={() => begin(missed)}>Redo the {missed.length === 1 ? "one" : missed.length} I missed</button>
+            : due.length ? <button className="btn go" onClick={() => begin(due.slice(0, size))}>Keep going, {due.length} waiting</button> : null}
+          <button className="btn" onClick={() => setRound(null)}>Done</button>
+          <Link className="btn" href="/">Back to your path</Link>
+        </div>
+      </section>
+    );
+  }
+
+  function skills() {
+    const reached = levels.filter((l) => l.level > 0).sort((a, b) => a.level - b.level), later = levels.filter((l) => l.level === 0);
+    return (
+      <section aria-labelledby="skills-h">
+        <h2 id="skills-h">Your skills</h2>
+        <p className={s.soft} style={{ margin: "4px 0 8px" }}>Two right answers in a row raise a skill one level. Two wrong in a row lower it.</p>
+        {!reached.length && <p>Skills show here once you start a lesson.</p>}
+        {reached.map((l) => {
+          const mine = queue.filter((i) => i.skill === l.name), waiting = mine.filter((i) => i.due).length;
+          return (
+            <div key={l.name} className="skill">
+              <strong>{l.name}<small className={s.sub}>{!mine.length ? "Finish a lesson to practise it" : waiting ? `${waiting} waiting` : "Nothing waiting"}</small></strong>
+              <span>{LEVELS[l.level]}</span>
+              <div aria-hidden>{[1, 2, 3, 4].map((n) => <i key={n} className={n <= l.level ? "on" : undefined} />)}</div>
+              {mine.length ? <button className={`btn ${s.practise}`} onClick={() => { begin(mine.slice(0, 10)); window.scrollTo({ top: 0 }); }} aria-label={`Practise ${l.name}`}>Practise</button> : null}
+            </div>
+          );
+        })}
+        {later.length > 0 && (
+          <details className={s.later}>
+            <summary>The {later.length} skills you haven&apos;t reached yet</summary>
+            <p>{later.map((l) => l.name).join(" · ")}</p>
+          </details>
+        )}
+      </section>
+    );
+  }
 }

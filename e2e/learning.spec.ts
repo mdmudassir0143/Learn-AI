@@ -56,12 +56,35 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   await expect(page.getByRole("heading", { level: 1, name: "Conditions, loops and reading user input" })).toBeVisible();
   await expect(page.getByLabel("3 questions due")).toBeVisible();
   await page.getByRole("link", { name: "Practice" }).first().click();
-  await expect(page.getByText("Question 1 of 3: Python setup")).toBeVisible();
-  for (const q of one.practice) { await option(page, q.ask, q.options[q.right]).click(); await page.getByRole("button", { name: /Next question|See results/ }).click(); }
-  await expect(page.getByText("3 of 3 correct")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "3 questions are waiting" })).toBeVisible();
+  await expect(page.getByText("From Python setup.")).toBeVisible();
+  await shot(page, "practice-start");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText("Question 1 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "From lesson 1" })).toBeVisible();
+  const [first, ...rest] = one.practice;
+  await page.keyboard.press(String(first.right + 1));
+  await expect(page.getByText(`Correct. ${first.why}`)).toBeVisible();
+  await page.getByRole("button", { name: "Next question" }).click();
+  for (const q of rest) { await option(page, q.ask, q.options[q.right]).click(); await page.getByRole("button", { name: /Next question|See results/ }).click(); }
+  await expect(page.getByRole("heading", { name: "3 of 3 right" })).toBeVisible();
+  await expect(page.getByText("Proficient → Mastered")).toBeVisible();
+  await expect(page.getByRole("button", { name: /I missed|Keep going/ })).toHaveCount(0);
   await expect(page.locator(".tabs .due")).toHaveCount(0);
   await expect(page.locator(".skill", { hasText: "Python setup" })).toContainText("Mastered");
   await shot(page, "practice");
+  await page.getByRole("button", { name: "Practise Python setup" }).click();
+  const miss = one.practice[0];
+  await option(page, miss.ask, miss.options[(miss.right + 1) % miss.options.length]).click();
+  await expect(page.getByRole("link", { name: "Reread lesson 1" })).toBeVisible();
+  await shot(page, "practice-question");
+  for (let i = 1; i < one.practice.length; i++) { await page.getByRole("button", { name: /Next question/ }).click(); const q = one.practice[i]; await option(page, q.ask, q.options[q.right]).click(); }
+  await page.getByRole("button", { name: "See results" }).click();
+  await expect(page.getByText(`Answer: ${miss.options[miss.right]}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Redo the one I missed" })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("heading", { name: "You're up to date" })).toBeVisible();
+  await expect(page.getByText(/The next ones come back in 3 days/)).toBeVisible();
   await page.getByRole("link", { name: "Notes" }).first().click();
   await expect(page.getByText("Each project keeps its own packages.")).toBeVisible();
   expect(problems).toEqual([]);

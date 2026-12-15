@@ -61,29 +61,43 @@ export function skillLevels(lessons: Pick<Lesson, "n" | "skill">[], progress: Re
   });
 }
 
-export type PracticeItem = { id: string; skill: string; q: Question };
-
-/** Questions from finished lessons: never-asked first, then the ones asked longest ago. */
-export function pickPractice(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], count = 4): PracticeItem[] {
-  const last = new Map<string, string>();
-  for (const a of answers) if ((last.get(a.question) ?? "") < a.answered_at) last.set(a.question, a.answered_at);
-  return lessons
-    .filter((l) => progress[l.n]?.finished_at)
-    .flatMap((l) => l.practice.map((q, i) => ({ id: questionId(l.n, i), skill: l.skill, q })))
-    .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""))
-    .slice(0, count);
-}
+export type PracticeItem = { id: string; skill: string; lesson: number; q: Question; due: boolean };
 
 /** Days before a practised question is due again. */
 export const PRACTICE_GAP_DAYS = 3;
+const DAY = 86_400_000;
 
-/** How many questions from finished lessons are waiting: never asked, or last asked PRACTICE_GAP_DAYS or more ago. */
-export function duePractice(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): number {
+function lastAnswered(answers: PracticeAnswer[]) {
   const last = new Map<string, string>();
   for (const a of answers) if ((last.get(a.question) ?? "") < a.answered_at) last.set(a.question, a.answered_at);
-  const since = now - PRACTICE_GAP_DAYS * 86_400_000;
+  return last;
+}
+
+/** Every question from finished lessons, never-asked first, then the ones asked longest ago. Due means never asked, or last asked PRACTICE_GAP_DAYS or more ago. */
+export function practiceQueue(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): PracticeItem[] {
+  const last = lastAnswered(answers), since = now - PRACTICE_GAP_DAYS * DAY;
   return lessons
     .filter((l) => progress[l.n]?.finished_at)
-    .flatMap((l) => l.practice.map((_, i) => questionId(l.n, i)))
-    .filter((id) => !last.has(id) || Date.parse(last.get(id)!) <= since).length;
+    .flatMap((l) => l.practice.map((q, i) => {
+      const id = questionId(l.n, i), at = last.get(id);
+      return { id, skill: l.skill, lesson: l.n, q, due: !at || Date.parse(at) <= since };
+    }))
+    .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""));
+}
+
+/** A round of practice, oldest first, from one skill or from all of them. */
+export function pickPractice(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], count = 4, skill?: string): PracticeItem[] {
+  return practiceQueue(lessons, progress, answers).filter((i) => !skill || i.skill === skill).slice(0, count);
+}
+
+/** How many questions from finished lessons are waiting. */
+export function duePractice(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): number {
+  return practiceQueue(lessons, progress, answers, now).filter((i) => i.due).length;
+}
+
+/** Whole days until the next question that is not due yet comes back, or null when there is none. */
+export function daysUntilNext(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): number | null {
+  const last = lastAnswered(answers);
+  const waits = practiceQueue(lessons, progress, answers, now).filter((i) => !i.due).map((i) => Date.parse(last.get(i.id)!) + PRACTICE_GAP_DAYS * DAY - now);
+  return waits.length ? Math.max(1, Math.ceil(Math.min(...waits) / DAY)) : null;
 }

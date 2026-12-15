@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { TOTAL, WEEKS, withProduct } from "@/lib/course";
-import { canFinish, duePractice, EMPTY, isOpen, nextLesson, pickPractice, skillLevels, stepDone } from "@/lib/rules";
+import { canFinish, daysUntilNext, duePractice, EMPTY, isOpen, nextLesson, pickPractice, skillLevels, stepDone } from "@/lib/rules";
 import type { Lesson, Progress } from "@/lib/types";
 
 const q = { ask: "?", options: ["a", "b"], right: 1, why: "" };
@@ -67,4 +67,14 @@ test("practice counts only questions that are due", () => {
   expect(duePractice(ls, { 1: done, 2: done }, [], now)).toBe(4);
   expect(duePractice(ls, { 1: done, 2: done }, [at("1-0", "10"), at("1-1", "09"), at("2-0", "10")], now)).toBe(1);
   expect(duePractice(ls, { 1: done }, [at("1-0", "07"), at("1-1", "10")], now)).toBe(1);
+});
+
+test("a round can stick to one skill, and says when the next questions come back", () => {
+  const ls = [lesson(1), { ...lesson(2), skill: "Other" }], now = Date.parse("2026-01-10T12:00:00Z");
+  const at = (question: string, day: string) => ({ question, correct: true, answered_at: `2026-01-${day}T12:00:00Z` });
+  const both = { 1: done, 2: done };
+  expect(pickPractice(ls, both, [], 10, "Other").map((p) => p.lesson)).toEqual([2, 2]);
+  expect(daysUntilNext(ls, both, [], now)).toBeNull();
+  expect(daysUntilNext(ls, both, [at("1-0", "09"), at("2-0", "10")], now)).toBe(2);
+  expect(daysUntilNext(ls, both, [at("1-0", "09"), at("1-1", "09"), at("2-0", "09"), at("2-1", "09")], now + 47 * 3_600_000)).toBe(1);
 });

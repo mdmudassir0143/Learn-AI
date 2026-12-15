@@ -201,3 +201,12 @@ code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
   pre { padding: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* Practice questions: numbered options, and right and wrong shown once answered. */
+.quiz button { display: flex; align-items: center; gap: 12px; }
+.quiz .text { flex: 1; }
+.quiz .key { flex: 0 0 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; background: var(--side); font-size: 14px; font-weight: 700; }
+.quiz .mark { font-size: 14px; font-weight: 700; }
+.quiz.once button:disabled { opacity: 1; cursor: default; }
+.quiz.once button.answer { border-color: #1f6b4a; background: #e3f4ea; }
+.quiz.once button[aria-pressed=true]:not(.answer) { border-color: #a8322d; background: #fbe4e2; }
