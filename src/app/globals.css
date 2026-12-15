@@ -85,6 +85,12 @@ code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
 .path .what { padding: 6px 0 22px; }
 .path .what a, .path .what strong { display: block; font-weight: 700; color: var(--ink); }
 
+.back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px 7px 10px; border-radius: 999px; background: var(--pick); color: var(--blue); font-size: 15px; font-weight: 600; text-decoration: none; transition: background .15s; }
+.back:hover { background: color-mix(in srgb, var(--blue) 16%, white); }
+.back:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.back svg { transition: transform .15s; }
+.back:hover svg { transform: translateX(-2px); }
+@media (prefers-reduced-motion: reduce) { .back svg { transition: none; } }
 .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; scroll-margin-top: 16px; }
 .steps button { padding: 10px 12px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--tint); text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .steps button:hover { border-color: color-mix(in srgb, var(--tone) 40%, transparent); }

@@ -30,7 +30,7 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
   return (
     <div className="col gap">
       <div>
-        <Link href="/">Back to your path</Link>
+        <Link className="back" href="/"><svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>Back to your path</Link>
         <p className="soft" style={{ marginTop: 10 }}>Week {week.n}, lesson {n - first + 1} of {week.lessons.length}</p>
         <h1 style={{ marginTop: 4 }}>{lesson.title}</h1>
         {!open && <p className="read" style={{ marginTop: 10 }}>This is a preview. You can read and try everything, and finish it after lesson {n - 1}.</p>}
