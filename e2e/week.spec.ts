@@ -24,7 +24,7 @@ test("put the Git steps in order", async ({ page }) => {
   await expect(page.getByText("Correct. This is the order teams use every day.")).toBeVisible();
 });
 
-test("review week 1, then see that lesson 5 is still to come", async ({ page }) => {
+test("review week 1, then go on to week 2", async ({ page }) => {
   await finished(page, 4);
   await page.goto("/");
   await page.getByRole("link", { name: "Start review" }).click();
@@ -32,5 +32,21 @@ test("review week 1, then see that lesson 5 is still to come", async ({ page }) 
   await page.getByRole("button", { name: "4 out of 5" }).click();
   await page.getByRole("button", { name: "Finish week 1" }).click();
   await page.getByRole("link", { name: "Back to your path" }).click();
-  await expect(page.getByRole("heading", { name: "Lesson 5 is not written yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lists, tuples and looping" })).toBeVisible();
+  await expect(page.getByText("Week 2: Collections and functions")).toBeVisible();
+  await page.getByRole("link", { name: "Start lesson" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lists, tuples and looping" })).toBeVisible();
+});
+
+test("the week 2 exercises run and pass in the browser", async ({ page }) => {
+  test.setTimeout(240_000);
+  await finished(page, 8);
+  for (const n of [5, 6, 7, 8, 9]) {
+    await page.goto(`/lesson/${n}`);
+    await page.getByRole("button", { name: /^Code/ }).click();
+    for (const name of ["Give me a hint", "Another hint", "Another hint", "Show me the answer"]) await page.getByRole("button", { name }).click();
+    await page.getByRole("button", { name: "Run program" }).click();
+    await expect(page.getByText("Correct.", { exact: true })).toBeVisible({ timeout: 90_000 });
+    if (n === 7) await page.screenshot({ path: "test-results/shots/lesson-7-code.png" });
+  }
 });
