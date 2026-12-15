@@ -5,8 +5,9 @@ import type { CodeExercise } from "@/lib/types";
 let py: Promise<PyodideAPI> | undefined;
 export const python = () => (py ??= (async () => {
   const p = await loadPyodide();
-  await p.loadPackage("pytest", { messageCallback: () => {} });
+  await p.loadPackage(["pytest", "fastapi", "httpx", "sqlalchemy", "bcrypt"], { messageCallback: () => {} });
   p.runPython(readFileSync("public/runner.py", "utf8"));
+  p.globals.get("use_packages")(JSON.stringify(["fastapi"]));
   return p;
 })());
 

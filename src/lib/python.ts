@@ -27,7 +27,7 @@ export function runPython(exercise: CodeExercise, code: string, onStatus: (s: Ru
         resolve({ ok: false, output: "", message: "Stopped after 10 seconds. Check that your loop has a way to end." });
       }, LIMIT);
     };
-    const { file, mode, files, runs, broken } = exercise;
-    w.postMessage({ file, mode, files: files ?? {}, runs, broken, code });
+    const { file, mode, files, runs, broken, packages } = exercise;
+    w.postMessage({ file, mode, files: files ?? {}, runs, broken, packages: packages ?? [], code });
   });
 }

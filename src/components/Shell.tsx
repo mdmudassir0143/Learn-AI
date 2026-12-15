@@ -72,5 +72,7 @@ function SaveStatus() {
   const { sync, status } = useSnapshot();
   if (sync === "failed") return <p className="small" role="status">Not saved to your account yet. Your work is safe on this device. <button className="link" onClick={tryAgain}>Try again</button></p>;
   if (sync === "full") return <p className="small" role="alert">This browser can&apos;t store more. Your newest changes may be lost if you close the page.</p>;
-  return <p className="small soft saved" role="status">{sync !== "saving" && status !== "device" && <span className="ok" aria-hidden />}{sync === "saving" ? "Saving" : status === "device" ? "Saved on this device only" : "Saved to your account"}</p>;
+  if (status === "device") return <p className="small soft saved" role="status">Saved on this device only</p>;
+  // Saving to the account is automatic, so it is only announced to screen readers. Problems still show above.
+  return <p className="sr" role="status">{sync === "saving" ? "Saving" : "Saved to your account"}</p>;
 }

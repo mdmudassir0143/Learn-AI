@@ -1,5 +1,8 @@
 export type Question = { ask: string; options: string[]; right: number; why: string };
 
+/** Libraries an exercise can load into the browser's Python, beyond the standard library. */
+export type Package = "fastapi" | "httpx" | "sqlalchemy" | "bcrypt";
+
 /** What a code block must do when the content tests run it. */
 export type CodeCheck = { prints?: string; inputs?: string[]; error?: string; files?: Record<string, string> };
 
@@ -41,6 +44,8 @@ export type CodeExercise = {
   runLabel: string;
   /** Other files the code can use. */
   files?: Record<string, string>;
+  /** Libraries to load first. fastapi also brings pydantic and a TestClient that works without threads. */
+  packages?: Package[];
   /** Script mode: the code runs once per entry, with these inputs. */
   runs?: { inputs?: string[]; checks: RunCheck[] }[];
   /** Pytest mode: the learner's test must fail when a file is replaced by a broken one. */

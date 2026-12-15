@@ -41,6 +41,10 @@ for (const l of LESSONS) describe(`lesson ${l.n}`, () => {
 
   const e = l.exercise;
   if (e.kind === "code") {
+    test("loads every library its code imports", () => {
+      const text = [e.starter, e.answer, ...Object.values(e.files ?? {})].join("\n");
+      for (const lib of ["fastapi", "httpx", "sqlalchemy", "bcrypt"] as const) if (new RegExp(`^\\s*(import|from) ${lib}\\b`, "m").test(text)) expect(e.packages, lib).toContain(lib);
+    });
     test("the answer passes and the starting code does not", async () => {
       expect(await exercise(e, e.answer)).toMatchObject({ ok: true });
       expect((await exercise(e, e.starter)).ok).toBe(false);

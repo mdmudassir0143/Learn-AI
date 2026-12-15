@@ -17,7 +17,9 @@ onmessage = async ({ data }) => {
     postMessage({ type: "loading" });
     ready ??= start();
     py = await ready;
-    if (data.mode === "pytest") await py.loadPackage("pytest");
+    const wanted = [...(data.mode === "pytest" ? ["pytest"] : []), ...(data.packages ?? [])];
+    if (wanted.length) await py.loadPackage(wanted);
+    if (data.packages?.length) py.globals.get("use_packages")(JSON.stringify(data.packages));
   } catch {
     postMessage({ type: "failed" });
     return;

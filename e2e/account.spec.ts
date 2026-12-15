@@ -47,7 +47,7 @@ test("notes move from laptop to phone, survive being offline, and stay private",
   const laptop = await (await device(browser, cloud, "user-a")).newPage();
   await laptop.goto("/lesson/1");
   await laptop.getByLabel(NOTE).fill("from the laptop");
-  await expect(laptop.getByText("Saved to your account", { exact: true })).toBeVisible();
+  await expect(laptop.getByText("Saved to your account", { exact: true })).toBeAttached();
   const phone = await (await device(browser, cloud, "user-a")).newPage();
   await phone.goto("/lesson/1");
   await expect(phone.getByLabel(NOTE)).toHaveValue("from the laptop");
@@ -60,7 +60,7 @@ test("notes move from laptop to phone, survive being offline, and stay private",
   await expect(phone.getByText("you are still signed in")).toBeVisible({ timeout: 30_000 });
   cloud.down = false;
   await phone.getByRole("button", { name: "Try again" }).click();
-  await expect(phone.getByText("Saved to your account", { exact: true })).toBeVisible();
+  await expect(phone.getByText("Saved to your account", { exact: true })).toBeAttached();
   await laptop.reload();
   await expect(laptop.getByLabel(NOTE)).toHaveValue("written offline");
 
