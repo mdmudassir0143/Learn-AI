@@ -1,5 +1,6 @@
-:root { --ink: #1b1f3b; --soft: #4a4f6a; --blue: #2f55d4; --sky: #5ba3e6; --orange: #ee8f43; --pink: #e284ab; --side: #eef0f7; --line: #d3d7e6; --edge: #8b8fa6; --pick: #e4eafc; --mono: ui-monospace, Menlo, Consolas, monospace; }
+:root { --ink: #1b1f3b; --soft: #4a4f6a; --blue: #2f55d4; --sky: #5ba3e6; --orange: #ee8f43; --pink: #e284ab; --side: #eef0f7; --line: #d3d7e6; --edge: #8b8fa6; --pick: #e4eafc; --ground: #f6f7fb; --panel: #eef0f7; --blue-deep: #2446b8; --blue-pressed: #1d3a9c; --on-blue: #f6f7fb; --alert-ground: #fdebdb; --step-learn: #5ba3e6; --step-code: #2f55d4; --step-build: #ee8f43; --step-check: #e284ab; --step-finish: #1b1f3b; --hairline-mid-tone: #8b8fa6; --hairline-lo-tone: #c3c7d9; --mono: ui-monospace, Menlo, Consolas, monospace; }
 * { box-sizing: border-box; min-width: 0; }
+html, body { overflow-x: clip; }
 html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.5 var(--font-body), Arial, sans-serif; }
 h1, h2, h3 { font-family: var(--font-head), Arial, sans-serif; line-height: 1.12; margin: 0; text-wrap: balance; }

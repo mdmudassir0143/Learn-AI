@@ -36,7 +36,7 @@ test("a new visitor sees the sign-in page, and a failed sign-in is explained", a
   const page = await (await device(browser, { rows: {}, down: false }, null)).newPage();
   await page.goto("/lesson/1?error=access_denied");
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByText("Sign-in did not finish. Please try again.")).toBeVisible();
+  await expect(page.getByText("Sign-in didn't finish. Try again.")).toBeVisible();
   await page.screenshot({ path: "test-results/shots/sign-in.png" });
 });
 

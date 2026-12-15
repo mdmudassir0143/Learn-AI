@@ -42,9 +42,11 @@ function begin() {
   });
   if (!URL_ || !KEY) return set({ status: "device", data: load(localStorage, DEVICE) });
 
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(location.search + "&" + location.hash.slice(1));
   if (q.get("error")) {
-    set({ signInError: "Sign-in did not finish. Please try again." });
+    set({ signInError: q.get("error") === "access_denied"
+      ? "Google didn't let this account in. While the course is private, only accounts the owner has added can sign in."
+      : "Sign-in didn't finish. Try again." });
     history.replaceState(null, "", location.pathname);
   }
   db = createClient(URL_, KEY, { auth: { flowType: "pkce" } });
@@ -119,7 +121,7 @@ export const tryAgain = () => void send();
 export async function signIn() {
   set({ signInError: "" });
   const { error } = await db!.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin } });
-  if (error) set({ signInError: "Sign-in did not start. Check your connection and try again." });
+  if (error) set({ signInError: "Sign-in couldn't start. Check your connection and try again." });
 }
 
 /** False when some changes could not be sent yet. Nothing is removed in that case. */
