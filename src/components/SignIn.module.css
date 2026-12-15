@@ -1,22 +1,25 @@
-/* Hallmark · v2.0.0 · built: the project · redesign: restyle (sign-in only) · brand: kept (ink, blue, sky, orange, pink; Familjen Grotesk and Atkinson Hyperlegible) · signature: the Terminal figure, dark and drawn in the lesson-step colours, over the five-step strip · unslop direction: patient, exact, a little warm */
-/* critique: the old page spent its left half on 130 counting squares and a generic "Sign in or create an account"; this one leads with what the course does and shows the steps every lesson takes */
+/* Hallmark · v2.0.0 · built: the project · redesign: restyle (sign-in only) · brand: kept (ink, blue, sky, orange, pink; Familjen Grotesk and Atkinson Hyperlegible) · signature: the code board, drawn on Hairline's engine, its words coloured by what they are in Python · unslop direction: patient, exact, a little warm; world: a squared study notebook beside a dark editor */
+/* critique: the white page had nothing to stand on; now the left is notebook paper and the right is a dark desk that runs to the edge, holding the only colour */
 /* waive 48: the Google mark keeps Google's own four colours, as its brand rules require · waive 82: none drawn · answered 12: headline, sentence and the Google button sit above 800px at 1280 wide */
 
 .page {
-
   min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   background: var(--ground);
   color: var(--ink);
   font-family: var(--font-body), Arial, sans-serif;
-  display: flex;
-  flex-direction: column;
 }
 
-.bar {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px 32px 0;
+.paper {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  padding: 32px 48px 40px 64px;
+  background-color: var(--ground);
+  background-image: radial-gradient(circle, var(--paper-dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
 }
 
 .wordmark {
@@ -25,19 +28,8 @@
   font-weight: 600;
 }
 
-.main {
-  flex: 1;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 40px 32px 48px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 64px;
-}
-
 .copy {
+  margin: auto 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -47,10 +39,10 @@
 
 .copy h1 {
   font-family: var(--font-head), Arial, sans-serif;
-  font-size: clamp(36px, 4.4vw, 56px);
+  font-size: clamp(36px, 4.4vw, 60px);
   font-weight: 600;
   line-height: 1.04;
-  max-width: 15ch;
+  max-width: 14ch;
   text-wrap: balance;
   overflow-wrap: break-word;
   min-width: 0;
@@ -60,7 +52,7 @@
   font-size: 20px;
   line-height: 1.45;
   color: var(--soft);
-  max-width: 34ch;
+  max-width: 30ch;
   text-wrap: pretty;
 }
 
@@ -79,6 +71,7 @@
   font-size: 18px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 1px 2px var(--shadow-near);
   transition: background-color 120ms ease-out, transform 80ms ease-out;
 }
 .google:hover { background: var(--blue-deep); }
@@ -91,35 +84,16 @@
 .alert { font-size: 15px; max-width: 40ch; padding: 12px 16px; border-radius: 8px; background: var(--alert-ground); }
 .alert:empty { display: none; }
 
-.figure {
-  --hairline-plate: var(--term-ground);
-  --hairline-hi: var(--term-hi);
-  --hairline-edge: var(--term-edge);
-  --hairline-mid: var(--term-mid);
-  --hairline-lo: var(--term-lo);
-  --hairline-stroke: 1.2;
-  margin: 0;
-  min-width: 0;
-  border-radius: 20px;
-  background: var(--term-ground);
-  color: var(--term-text);
-  padding: 24px 24px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: 0 1px 2px var(--shadow-near), 0 12px 32px var(--shadow-far);
-}
-
+.lesson { display: flex; flex-direction: column; gap: 12px; max-width: 440px; }
+.small { font-size: 15px; color: var(--soft); }
 .steps {
   list-style: none;
   margin: 0;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--term-lo);
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   font-size: 15px;
-  color: var(--term-finish);
 }
 .steps li::before {
   content: "";
@@ -133,16 +107,31 @@
 .steps li:nth-child(2) { --step: var(--step-code); }
 .steps li:nth-child(3) { --step: var(--step-build); }
 .steps li:nth-child(4) { --step: var(--step-check); }
-.steps li:nth-child(5) { --step: var(--term-finish); }
+.steps li:nth-child(5) { --step: var(--step-finish); }
+
+.desk {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px 40px;
+  background-color: var(--term-ground);
+  background-image: radial-gradient(circle, var(--term-dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+  color: var(--term-text);
+}
 .caption { font-size: 15px; color: var(--term-text); }
 
-@media (max-width: 800px) {
-  .bar { padding: 16px 20px 0; }
-  .main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 24px 20px 40px; }
+@media (max-width: 900px) {
+  .page { grid-template-columns: minmax(0, 1fr); }
+  .paper { gap: 32px; padding: 20px 20px 32px; }
+  .copy { margin: 0; }
   .copy h1 { font-size: 36px; }
   .lede { font-size: 18px; }
   .google { width: 100%; justify-content: center; }
   .steps { font-size: 13px; gap: 4px; }
+  .desk { padding: 24px 20px 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

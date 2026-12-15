@@ -1,0 +1,46 @@
+/* Hallmark · v2.0.0 · part of the sign-in restyle: the code board's colours, each one a kind of Python word, the same in the drawing and the line under it */
+.wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .stage :global(path.sil) { transition: none; } }
+.stage {
+  margin: -6% 0 -12%;
+  --hairline-plate: var(--term-ground);
+  --hairline-hi: var(--term-finish);
+  --hairline-edge: var(--term-mid);
+  --hairline-mid: var(--term-lo);
+  --hairline-lo: var(--term-lo);
+  --hairline-stroke: 1.1;
+}
+.stage :global(.t-kw) { --c: var(--code-kw); }
+.stage :global(.t-fn) { --c: var(--code-fn); }
+.stage :global(.t-var) { --c: var(--code-var); }
+.stage :global(.t-op) { --c: var(--code-op); }
+.stage :global(.t-num) { --c: var(--code-num); }
+.stage :global(.t-str) { --c: var(--code-str); }
+.stage :global(path.sil[class*="t-"]) {
+  stroke: var(--c);
+  fill: color-mix(in oklab, var(--c) 22%, var(--term-ground));
+  stroke-width: 1.3px;
+  transition: fill 200ms ease-out;
+}
+.stage :global(path.sil.hi[class*="t-"]) { fill: color-mix(in oklab, var(--c) 45%, var(--term-ground)); stroke-width: 1.6px; }
+.stage :global(path.lo[class*="t-"]) { stroke: var(--c); opacity: 0.6; }
+
+.code {
+  margin: 0;
+  display: flex;
+  gap: 16px;
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--code-var);
+}
+.ln { color: var(--term-mid); font-variant-numeric: tabular-nums; }
+.kw { color: var(--code-kw); }
+.fn { color: var(--code-fn); }
+.var { color: var(--code-var); }
+.op { color: var(--code-op); }
+.num { color: var(--code-num); }
+.str { color: var(--code-str); }
