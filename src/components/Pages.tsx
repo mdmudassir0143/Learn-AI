@@ -1,56 +1,174 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { LIBRARY, PROJECTS, REVIEW_QUESTIONS, WEEKS, planned } from "@/lib/course";
+import { LIBRARY, PROJECTS, REVIEW_QUESTIONS, WEEKS, planned, weekOf } from "@/lib/course";
 import { NO_REVIEW, saveEvidence, saveProduct, saveReview, useLearn, useSnapshot } from "@/lib/learn";
 import { signOut } from "@/lib/session";
+import { projectWeeks, TOPIC_ORDER, TOPICS } from "@/lib/shelf";
+import c from "./Certs.module.css";
+import s from "./Pages.module.css";
 
 const safeLink = (text: string) => (/^https?:\/\/\S+$/i.test(text.trim()) ? text.trim() : null);
 
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const Chev = () => <svg aria-hidden className={c.chev} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>;
+
 export function Projects() {
-  const L = useLearn();
+  const L = useLearn(), now = L.week.n;
+  const rows = PROJECTS.map((p) => {
+    const ids = p.evidence.map((_, i) => `${p.id}-${i}`), done = ids.filter((id) => L.evidence[id]?.done).length;
+    const [from, to] = projectWeeks(p.when);
+    return { ...p, ids, done, from, to, complete: done === ids.length, current: now >= from && now <= to };
+  });
+  const current = rows.find((r) => r.current && !r.complete) ?? rows.find((r) => !r.complete);
+  const [open, setOpen] = useState<string | undefined>(current?.id);
+  const ticked = rows.reduce((sum, r) => sum + r.done, 0), total = rows.reduce((sum, r) => sum + r.ids.length, 0);
+  const linked = rows.flatMap((r) => r.ids).filter((id) => L.evidence[id]?.done && safeLink(L.evidence[id]?.link ?? "")).length;
+  const show = (id: string) => { setOpen(id); requestAnimationFrame(() => document.getElementById(`project-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); };
+
   return (
     <div className="col gap">
-      <div><h1>Projects</h1><p className="read" style={{ marginTop: 8 }}>Tick evidence only when someone else could open it and check. Then add the link.</p></div>
-      {PROJECTS.map((p) => (
-        <section key={p.id} className="project">
-          <div><h2 style={{ fontSize: 22 }}>{L.named(p.title)}</h2><p className="soft" style={{ margin: "4px 0 8px" }}>{p.when}</p><p>{p.why}</p></div>
-          <div><p className="label">{p.evidence.filter((_, i) => L.evidence[`${p.id}-${i}`]?.done).length} of {p.evidence.length} pieces of evidence</p>
-            {p.evidence.map((text, i) => {
-              const id = `${p.id}-${i}`, e = L.evidence[id], url = safeLink(e?.link ?? "");
-              return <div key={id}><label className="tick"><input type="checkbox" checked={!!e?.done} onChange={(ev) => saveEvidence(id, { done: ev.target.checked })} /><span>{text}</span></label>
-                {e?.done && <div className="row" style={{ paddingLeft: 36, marginBottom: 8 }}><input className="field" style={{ flex: "1 1 160px" }} aria-label={`Link for ${text}`} placeholder="https://" maxLength={2000} value={e.link} onChange={(ev) => saveEvidence(id, { link: ev.target.value })} />{url && <a href={url} target="_blank" rel="noopener noreferrer">Open</a>}</div>}</div>;
-            })}</div>
+      <div><h1>Projects</h1><p className="read" style={{ marginTop: 8 }}>Five projects that prove what you learned. Tick a piece of evidence only when someone else could open it and check, then add the link.</p></div>
+
+      {current && (
+        <section className={c.hero} aria-label="Your project now">
+          <div className={c.heroText}>
+            <p className={c.kicker}>{current.current ? `Your project now, ${current.when.toLowerCase()}` : `Next up, ${current.when.toLowerCase()}`}</p>
+            <h2>{L.named(current.title)}</h2>
+            <p>{current.why}</p>
+            <div className={s.heroBar} role="img" aria-label={`${current.done} of ${current.ids.length} pieces of evidence`}><i style={{ width: `${(100 * current.done) / current.ids.length}%` }} /></div>
+          </div>
+          <div className={c.heroActions}>
+            <button className="btn" onClick={() => show(current.id)}>Open the checklist</button>
+            <span>{current.done} of {plural(current.ids.length, "piece")} of evidence</span>
+          </div>
         </section>
-      ))}
+      )}
+
+      <section className={`${c.stats} ${s.tight}`} aria-label="Summary">
+        <div style={{ background: "#e1effc" }}><span>Evidence ticked</span><strong>{ticked} of {total}</strong><span>Across all five projects</span></div>
+        <div style={{ background: "#fdebdb" }}><span>Links added</span><strong>{linked} of {ticked}</strong><span>So someone else can open them</span></div>
+        <div style={{ background: "#fce8ef" }}><span>Projects complete</span><strong>{rows.filter((r) => r.complete).length} of {rows.length}</strong><span>Every piece of evidence ticked</span></div>
+      </section>
+
+      <ol className={c.list}>
+        {rows.map((p, n) => {
+          const isOpen = open === p.id, status = p.complete ? "Done" : p.current ? "Now" : now > p.to ? "Behind" : "Coming up";
+          return (
+            <li key={p.id} id={`project-${p.id}`} className={s.anchor}>
+              <div className={c.when}><span>weeks</span><strong>{p.from === p.to ? p.from : `${p.from}–${p.to}`}</strong></div>
+              <div className={c.card} data-open={isOpen || undefined} data-ready={(p.current && !p.complete) || undefined}>
+                <button className={c.head} aria-expanded={isOpen} aria-controls={`body-${p.id}`} onClick={() => setOpen(isOpen ? undefined : p.id)}>
+                  <span className={c.title}><span>Project {n + 1}</span><strong>{L.named(p.title)}</strong></span>
+                  <span className={`${c.tag} ${s[`st${status.replace(" ", "")}`]}`}>{status}</span>
+                  <span className={s.mini}><span className={s.bar}><i style={{ width: `${(100 * p.done) / p.ids.length}%` }} /></span>{p.done} of {p.ids.length}</span>
+                  <Chev />
+                </button>
+                {isOpen && (
+                  <div className={s.projectBody} id={`body-${p.id}`}>
+                    <p className={s.why}>{p.why}{/^Weeks \d+ to \d+$/.test(p.when) ? "" : ` ${p.when}.`}</p>
+                    <div>
+                      {p.evidence.map((text, i) => {
+                        const id = p.ids[i], e = L.evidence[id], url = safeLink(e?.link ?? "");
+                        return (
+                          <div key={id} className={s.evidence} data-done={e?.done || undefined}>
+                            <label className="tick"><input type="checkbox" checked={!!e?.done} onChange={(ev) => saveEvidence(id, { done: ev.target.checked })} /><span>{text}</span></label>
+                            {e?.done && <div className={s.link}><input className="field" aria-label={`Link for ${text}`} placeholder="Paste a link, like https://github.com/…" maxLength={2000} value={e.link} onChange={(ev) => saveEvidence(id, { link: ev.target.value })} />{url ? <a className="btn" href={url} target="_blank" rel="noopener noreferrer">Open</a> : <span className="soft">No link yet</span>}</div>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
+
+type NoteKind = "all" | "notes" | "words";
+const NOTE_FILTERS: [NoteKind, string][] = [["all", "Everything"], ["notes", "My notes"], ["words", "In my own words"]];
 
 export function Notes() {
-  const { progress, named } = useLearn(), [find, setFind] = useState("");
-  const all = Object.entries(progress).filter(([, p]) => p.note.trim() || p.explanation.trim()).map(([n, p]) => ({ n: +n, title: named(planned(+n)?.title ?? ""), note: p.note.trim(), words: p.explanation.trim() })).sort((a, b) => b.n - a.n);
-  const notes = all.filter((x) => `${x.title} ${x.note} ${x.words}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const { progress, named, next } = useLearn(), [find, setFind] = useState(""), [kind, setKind] = useState<NoteKind>("all"), [copied, setCopied] = useState<number>();
+  const all = Object.entries(progress).filter(([, p]) => p.note.trim() || p.explanation.trim()).map(([n, p]) => ({ n: +n, week: weekOf(+n).n, title: named(planned(+n)?.title ?? ""), note: p.note.trim(), words: p.explanation.trim() })).sort((a, b) => b.n - a.n);
+  const q = find.trim().toLowerCase();
+  const notes = all.filter((x) => (kind === "all" || (kind === "notes" ? x.note : x.words)) && `${x.title} ${x.note} ${x.words}`.toLowerCase().includes(q));
+  const weeks = [...new Set(notes.map((x) => x.week))];
+  const copy = async (x: (typeof all)[number]) => { await navigator.clipboard?.writeText([`Lesson ${x.n}: ${x.title}`, x.note, x.words && `In my own words: ${x.words}`].filter(Boolean).join("\n\n")); setCopied(x.n); setTimeout(() => setCopied(undefined), 1500); };
+
   return (
     <div className="col gap">
-      <h1>Notes</h1>
-      <div className="col" style={{ maxWidth: 460 }}><label htmlFor="find">Find a note</label><input id="find" className="field" type="search" value={find} onChange={(e) => setFind(e.target.value)} /></div>
-      {notes.map((x) => <section key={x.n} className="col" style={{ borderTop: "1px solid var(--line)", paddingTop: 16 }}><h2 style={{ fontSize: 20 }}><Link href={`/lesson/${x.n}`}>Lesson {x.n}: {x.title}</Link></h2>
-        {x.note && <p className="read" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{x.note}</p>}{x.words && <p className="read" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}><strong>In your own words:</strong> {x.words}</p>}</section>)}
-      <p role="status">{notes.length ? "" : all.length ? "No notes match. Try another word." : "Your lesson notes and explanations will appear here."}</p>
+      <div><h1>Notes</h1><p className="read" style={{ marginTop: 8 }}>Everything you wrote in your lessons, newest first. Search it when you need a command or an idea again.</p></div>
+      {!all.length ? (
+        <section className={s.empty}><h2>Your notes will collect here</h2><p>Each lesson has a notes box, and every lesson ends with you explaining it in your own words. Both show up on this page.</p><Link className="btn go" href={`/lesson/${next}`}>Go to lesson {next}</Link></section>
+      ) : (
+        <>
+          <section className={`${c.stats} ${s.tight}`} aria-label="Summary">
+            <div style={{ background: "#e1effc" }}><span>Lessons with writing</span><strong>{all.length}</strong><span>Out of {Object.values(progress).filter((p) => p.finished_at).length} finished</span></div>
+            <div style={{ background: "#fdebdb" }}><span>Notes</span><strong>{all.filter((x) => x.note).length}</strong><span>From the notes box in each lesson</span></div>
+            <div style={{ background: "#fce8ef" }}><span>In your own words</span><strong>{all.filter((x) => x.words).length}</strong><span>Your explanation at the end of each lesson</span></div>
+          </section>
+          <div className={s.toolbar}>
+            <div className={c.filters} role="group" aria-label="Show">{NOTE_FILTERS.map(([id, label]) => <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}</div>
+            <div className={s.search}><label htmlFor="find" className="sr">Find a note</label><input id="find" className="field" type="search" placeholder="Find a note" value={find} onChange={(e) => setFind(e.target.value)} /></div>
+          </div>
+          {weeks.map((w) => (
+            <section key={w} className={s.week} aria-labelledby={`week-${w}`}>
+              <h2 id={`week-${w}`}>Week {w}<span>{named(WEEKS.find((x) => x.n === w)?.title ?? "")}</span></h2>
+              {notes.filter((x) => x.week === w).map((x) => (
+                <article key={x.n} className={s.note}>
+                  <header><span className="soft">Lesson {x.n}</span><h3><Link href={`/lesson/${x.n}`}>{x.title}</Link></h3>
+                    <button className={`btn ${s.copy}`} onClick={() => copy(x)} aria-label={`Copy lesson ${x.n} notes`}>{copied === x.n ? "Copied" : "Copy"}</button></header>
+                  {x.note && (kind !== "words") && <p className={s.noteText}>{x.note}</p>}
+                  {x.words && (kind !== "notes") && <div className={s.words}><strong>In your own words</strong><p>{x.words}</p></div>}
+                </article>
+              ))}
+            </section>
+          ))}
+          <p role="status">{notes.length ? "" : "No notes match. Try another word or show everything."}</p>
+        </>
+      )}
     </div>
   );
 }
 
+const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+
 export function Library() {
-  const { named } = useLearn(), [find, setFind] = useState(""), q = find.trim().toLowerCase();
-  const list = LIBRARY.filter((r) => `${r.name} ${r.use}`.toLowerCase().includes(q));
+  const { named } = useLearn(), [find, setFind] = useState(""), [topic, setTopic] = useState("All"), q = find.trim().toLowerCase();
+  const list = LIBRARY.filter((r) => (topic === "All" || TOPICS[r.name] === topic) && `${r.name} ${r.use}`.toLowerCase().includes(q));
+  const groups = (topic === "All" && !q ? TOPIC_ORDER : ["All"]).map((t) => ({ t, items: t === "All" ? list : list.filter((r) => TOPICS[r.name] === t) })).filter((g) => g.items.length);
+  const shelf = (items: typeof LIBRARY) => (
+    <ul className={s.shelf}>
+      {items.map((r) => (
+        <li key={r.url}>
+          <a href={r.url} target="_blank" rel="noopener noreferrer" className={s.book}>
+            <span className={s.host}>{host(r.url)}<svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M9 7h8v8" /></svg></span>
+            <strong>{r.name}</strong>
+            <span className={s.use}>{named(r.use)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="col gap">
       <div><h1>Library</h1><p className="read" style={{ marginTop: 8 }}>For looking things up. You never need to read these from start to finish, because each lesson links to the exact section it uses.</p></div>
-      <div className="col" style={{ maxWidth: 460 }}><label htmlFor="find">Find a resource</label><input id="find" className="field" type="search" placeholder="Try SQL or agents" value={find} onChange={(e) => setFind(e.target.value)} /></div>
-      <div className="grid">{list.map((r) => <div key={r.url}><a href={r.url} target="_blank" rel="noopener"><strong>{r.name}</strong></a><p>{named(r.use)}</p></div>)}</div>
-      <p role="status">{list.length ? "" : "No match. Try a shorter word."}</p>
+      <div className={s.toolbar}>
+        <div className={c.filters} role="group" aria-label="Topic">{["All", ...TOPIC_ORDER].map((t) => <button key={t} aria-pressed={topic === t} onClick={() => setTopic(t)}>{t}</button>)}</div>
+        <div className={s.search}><label htmlFor="find" className="sr">Find a resource</label><input id="find" className="field" type="search" placeholder="Find a resource, like SQL or agents" value={find} onChange={(e) => setFind(e.target.value)} /></div>
+      </div>
+      {groups.map((g) => g.t === "All" ? <div key="all">{shelf(g.items)}</div> : (
+        <section key={g.t} className={s.week} aria-labelledby={`topic-${g.t}`}>
+          <h2 id={`topic-${g.t}`}>{g.t}<span>{plural(g.items.length, "resource")}</span></h2>
+          {shelf(g.items)}
+        </section>
+      ))}
+      <p role="status">{list.length ? (groups.length > 1 ? "" : plural(list.length, "resource")) : "No match. Try a shorter word, or pick All."}</p>
     </div>
   );
 }

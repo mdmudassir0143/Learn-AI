@@ -210,3 +210,4 @@ code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
 .quiz.once button:disabled { opacity: 1; cursor: default; }
 .quiz.once button.answer { border-color: #1f6b4a; background: #e3f4ea; }
 .quiz.once button[aria-pressed=true]:not(.answer) { border-color: #a8322d; background: #fbe4e2; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
