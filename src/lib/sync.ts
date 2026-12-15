@@ -3,7 +3,7 @@ import { keyOf, splitKey, TABLES, type Change, type Rec, type Table } from "./re
 
 /** The column that tells one record from another. Profiles have one row for each person. */
 const ID: Record<Table, string | null> = {
-  profiles: null, lesson_progress: "lesson", practice_answers: "id", week_reviews: "week", project_evidence: "item",
+  profiles: null, lesson_progress: "lesson", practice_answers: "id", week_reviews: "week", project_evidence: "item", certifications: "item",
 };
 const PAGE = 1000;
 

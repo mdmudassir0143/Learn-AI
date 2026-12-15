@@ -10,7 +10,7 @@ import { SignIn } from "./SignIn";
 
 const TABS = [
   ["/", "Home", "M4 11l8-7 8 7v9H4z"], ["/course", "Course", "M4 6h16M4 12h16M4 18h10"], ["/practice", "Practice", "M20 12a8 8 0 1 1-3-6.2M20 3v5h-5"],
-  ["/projects", "Projects", "M3 7h7l2 3h9v10H3z"], ["/notes", "Notes", "M6 3h12v18H6zM9 8h6M9 12h6"], ["/library", "Library", "M5 4h5v16H5zM14 4h5v16h-5z"],
+  ["/projects", "Projects", "M3 7h7l2 3h9v10H3z"], ["/certifications", "Certifications", "M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.5 14 7 22l5-3 5 3-1.5-8", "Certs"], ["/notes", "Notes", "M6 3h12v18H6zM9 8h6M9 12h6"], ["/library", "Library", "M5 4h5v16H5zM14 4h5v16h-5z"],
 ];
 
 export function Shell({ written, previews, children }: { written: Summary[]; previews: number[]; children: React.ReactNode }) {
@@ -28,10 +28,10 @@ function Frame({ children }: { children: React.ReactNode }) {
     <div className="app">
       <aside className="side">
         <nav className="tabs" aria-label="Main">
-          {TABS.map(([href, name, icon]) => (
+          {TABS.map(([href, name, icon, short]) => (
             <Link key={href} href={href} aria-current={active(href) ? "page" : undefined}>
               <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
-              <span>{name}</span>{href === "/practice" && due > 0 && <span className="due" aria-label={`${due} questions due`}>{due}</span>}
+              {short ? <><span className="long">{name}</span><span className="short" aria-hidden>{short}</span></> : <span>{name}</span>}{href === "/practice" && due > 0 && <span className="due" aria-label={`${due} questions due`}>{due}</span>}
             </Link>
           ))}
         </nav>

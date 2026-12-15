@@ -1,0 +1,60 @@
+.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: clamp(20px, 3vw, 30px); border-radius: 20px; background: var(--blue); color: #fff; }
+.heroText { flex: 1 1 360px; }
+.heroText h2 { margin: 6px 0 8px; font-size: clamp(21px, 2.4vw, 26px); color: #fff; }
+.heroText p { margin: 0; line-height: 1.5; color: #e4eafc; }
+.kicker { font-size: 14px; font-weight: 700; }
+.heroActions { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; text-align: center; font-size: 14px; color: #e4eafc; }
+.heroActions :global(.btn) { border-color: #fff; }
+.ghost { background: transparent !important; color: #fff !important; border-color: #c8d4f7 !important; }
+.ghost:hover { background: rgba(255, 255, 255, 0.12) !important; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.stats > div { display: flex; flex-direction: column; gap: 2px; padding: 18px 20px; border-radius: 16px; font-size: 14px; color: var(--soft); }
+.stats strong { font-size: 28px; color: var(--ink); margin: 2px 0; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 700; cursor: pointer; }
+.filters button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.list > li { display: flex; gap: 16px; }
+.when { flex: 0 0 72px; padding-top: 18px; text-align: right; display: flex; flex-direction: column; }
+.when span { font-size: 12px; color: var(--soft); }
+.when strong { font-size: 17px; }
+.card { flex: 1; min-width: 0; border-radius: 16px; background: #fff; border: 1px solid var(--line); transition: border-color 120ms ease-out; }
+.card[data-ready] { border-color: var(--sky); }
+.card[data-open] { border-color: var(--blue); }
+.head { width: 100%; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 18px 20px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.title { flex: 1 1 300px; display: flex; flex-direction: column; gap: 2px; }
+.title span { font-size: 13px; color: var(--soft); }
+.title strong { font-size: 18px; }
+.tag { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+.rec { background: #e4eafc; color: #1d3a9c; }
+.opt { background: var(--side); color: var(--soft); }
+.top { background: #fdebdb; color: #8a4510; }
+.price { min-width: 128px; font-size: 14px; font-weight: 700; }
+.price[data-free] { color: #1f6b4a; }
+.status { min-width: 104px; font-size: 14px; color: var(--soft); }
+.status[data-passed] { color: #1f6b4a; font-weight: 700; }
+.chev { color: var(--soft); transition: transform 150ms ease-out; }
+.card[data-open] .chev { transform: rotate(180deg); }
+.body { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 28px; margin: 0 20px; padding: 18px 0 20px; border-top: 1px solid var(--line); }
+.body h3 { margin: 0 0 6px; font-size: 15px; }
+.body p { margin: 0; font-size: 15px; line-height: 1.55; }
+.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+.passed { border-color: #1f6b4a !important; background: #1f6b4a !important; color: #fff !important; }
+.quiet { border-color: var(--line) !important; color: var(--soft) !important; }
+
+.skipped { border: 1px dashed var(--edge); border-radius: 16px; padding: 18px 22px; }
+.skipped h2, .notListed h2 { font-size: 19px; margin: 0 0 6px; }
+.skipped ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.skipped li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.notListed { background: var(--side); border-radius: 16px; padding: 22px 24px; }
+.notListed ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+
+@media (max-width: 800px) {
+  .list > li { flex-direction: column; gap: 4px; }
+  .when { flex: none; flex-direction: row; gap: 6px; align-items: baseline; padding: 0 4px; text-align: left; }
+  .price, .status { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .chev, .card { transition: none; } }

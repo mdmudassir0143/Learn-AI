@@ -13,6 +13,7 @@ beforeAll(async () => {
     grant usage on schema auth, public to anon, authenticated; insert into auth.users values ('${A}'), ('${B}');
     alter default privileges in schema public grant all on tables to anon, authenticated;`);
   await db.exec(readFileSync("supabase/migrations/001_learning.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/002_certifications.sql", "utf8"));
 });
 
 const as = <T>(user: string | null, sql: string) => db.transaction(async (t) => {
@@ -28,7 +29,7 @@ const row = async (user: string, lesson: number) => (await as<Record<string, unk
 
 test("one account cannot see, change or add to another's data", async () => {
   await save(A, 1, { note: "'private'" }, "2026-01-01T00:00:00.000Z");
-  for (const t of ["profiles", "lesson_progress", "practice_answers", "week_reviews", "project_evidence"]) {
+  for (const t of ["profiles", "lesson_progress", "practice_answers", "week_reviews", "project_evidence", "certifications"]) {
     expect(await as(B, `select * from ${t}`)).toEqual([]);
     await expect(as(null, `select * from ${t}`)).rejects.toThrow("permission denied");
   }
@@ -55,4 +56,11 @@ test("finished stays finished", async () => {
 test("deleting an account deletes its data", async () => {
   await db.exec(`delete from auth.users where id = '${A}'`);
   expect((await db.query("select * from lesson_progress")).rows).toEqual([]);
+});
+
+test("a certification can only be passed or skipped", async () => {
+  const add = (status: string) => as(B, `insert into certifications (item, status, changed_at) values ('aws-aif', '${status}', '{}') on conflict (user_id, item) do update set status = excluded.status returning status`);
+  expect(await add("skipped")).toEqual([{ status: "skipped" }]);
+  expect(await add("passed")).toEqual([{ status: "passed" }]);
+  await expect(add("maybe")).rejects.toThrow("check constraint");
 });

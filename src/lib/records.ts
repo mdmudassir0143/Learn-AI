@@ -1,7 +1,7 @@
 // Everything a learner saves is a record: field values, plus the time each field last changed.
 // The newest change to a field wins, so two devices can be used in any order.
 
-export const TABLES = ["profiles", "lesson_progress", "practice_answers", "week_reviews", "project_evidence"] as const;
+export const TABLES = ["profiles", "lesson_progress", "practice_answers", "week_reviews", "project_evidence", "certifications"] as const;
 export type Table = (typeof TABLES)[number];
 export type Rec = { v: Record<string, unknown>; at: Record<string, string> };
 export type RecordState = { recs: Record<string, Rec>; unsent: Record<string, string[]> };
