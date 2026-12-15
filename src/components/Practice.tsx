@@ -62,30 +62,41 @@ export function Practice() {
     const choices = [...new Set([...[4, 10].filter((n) => n < all), all])].sort((a, b) => a - b);
     const count = choices.includes(size) ? size : choices[0], mins = Math.max(1, Math.round(count / 2)), wait = daysUntilNext(L.written, L.progress, L.answers);
     const names = [...new Set(queue.map((i) => i.skill))];
+    const n = (k: number) => `${k} ${k === 1 ? "question" : "questions"}`;
     return (
-      <section className={s.panel} aria-labelledby="start-h">
-        <div>
-          <h2 id="start-h" className={s.big}>{due.length ? `${due.length} ${due.length === 1 ? "question is" : "questions are"} waiting` : "You're up to date"}</h2>
-          <p className={s.soft}>{due.length ? `From ${list([...new Set(due.map((i) => i.skill))])}.` : `${wait ? `The next ones come back ${days(wait)}. ` : ""}You can still practise any time.`}</p>
+      <section className={due.length ? s.panel : `${s.panel} ${s.calm}`} aria-labelledby="start-h">
+        <div className={s.head}>
+          {!due.length && <svg className={s.ok} aria-hidden viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+          <div>
+            <h2 id="start-h" className={s.big}>{due.length ? `${n(due.length)} ${due.length === 1 ? "is" : "are"} waiting` : "You're up to date"}</h2>
+            <p className={s.soft}>{due.length ? `From ${list([...new Set(due.map((i) => i.skill))])}.` : `${wait ? `The next questions come back ${days(wait)}. ` : ""}You can still practise now if you like.`}</p>
+          </div>
         </div>
-        <div className={s.choose}>
-          {choices.length > 1 && <fieldset className={s.field}>
-            <legend>How many</legend>
-            <div className={s.pills}>
-              {choices.map((n) => <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>{n === all ? (dueHere.length ? `All ${n} waiting` : `All ${n}`) : n}</button>)}
-            </div>
-          </fieldset>}
-          <label className={s.field}>
-            <span>Which skill</span>
-            <select value={skill} onChange={(e) => setSkill(e.target.value)}>
+        <div className={s.setup}>
+          {choices.length > 1 && (
+            <fieldset className={s.seg}>
+              <legend>Questions</legend>
+              <div>
+                {choices.map((k) => (
+                  <label key={k}>
+                    <input type="radio" name="size" value={k} checked={count === k} onChange={() => setSize(k)} />
+                    <span>{k === all ? `All ${k}` : k}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <div className={s.pick}>
+            <label htmlFor="practice-skill">Skill</label>
+            <select id="practice-skill" value={skill} onChange={(e) => setSkill(e.target.value)}>
               <option value="">All skills, mixed</option>
               {names.map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
-          </label>
-        </div>
-        <div className={s.actions}>
-          <button className="btn go" onClick={() => begin(pool.slice(0, count))}>Start</button>
-          <span className={s.soft}>{count} {count === 1 ? "question" : "questions"}, about {mins} {mins === 1 ? "minute" : "minutes"}</span>
+          </div>
+          <div className={s.go}>
+            <button className={due.length ? "btn go" : "btn dark"} onClick={() => begin(pool.slice(0, count))}>{due.length ? `Start ${n(count)}` : `Practise ${n(count)}`}</button>
+            <span>About {mins} {mins === 1 ? "minute" : "minutes"}</span>
+          </div>
         </div>
       </section>
     );

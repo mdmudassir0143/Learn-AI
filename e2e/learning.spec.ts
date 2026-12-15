@@ -84,7 +84,12 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   await expect(page.getByRole("button", { name: "Redo the one I missed" })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("heading", { name: "You're up to date" })).toBeVisible();
-  await expect(page.getByText(/The next ones come back in 3 days/)).toBeVisible();
+  await expect(page.getByText(/The next questions come back in 3 days/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Practise 3 questions" })).toBeVisible();
+  await shot(page, "practice-up-to-date");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "practice-up-to-date-phone");
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("link", { name: "Notes" }).first().click();
   await expect(page.getByText("Each project keeps its own packages.")).toBeVisible();
   expect(problems).toEqual([]);
