@@ -94,4 +94,13 @@ test("fits a phone, with no sideways scrolling", async ({ browser }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
     await shot(page, "phone" + path.replaceAll("/", "-"));
   }
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notes" })).toBeHidden();
+  await page.getByRole("button", { name: "Profile menu" }).click();
+  await shot(page, "phone-profile-menu");
+  await page.locator("#me-menu").getByRole("link", { name: "Notes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
+  await expect(page.locator("#me-menu")).toBeHidden();
+  await page.getByRole("button", { name: "Profile menu" }).click();
+  await page.locator("#me-menu").getByRole("link", { name: "Your account" }).click();
+  await expect(page).toHaveURL(/\/account$/);
 });

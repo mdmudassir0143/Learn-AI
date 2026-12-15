@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { TOTAL } from "@/lib/course";
 import { Lessons, useLearn, useSnapshot } from "@/lib/learn";
 import { duePractice, type Summary } from "@/lib/rules";
@@ -29,7 +29,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <aside className="side">
         <nav className="tabs" aria-label="Main">
           {TABS.map(([href, name, icon, short]) => (
-            <Link key={href} href={href} aria-current={active(href) ? "page" : undefined}>
+            <Link key={href} href={href} className={href === "/notes" ? "deskOnly" : undefined} aria-current={active(href) ? "page" : undefined}>
               <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
               {short ? <><span className="long">{name}</span><span className="short" aria-hidden>{short}</span></> : <span>{name}</span>}{href === "/practice" && due > 0 && <span className="due" aria-label={`${due} questions due`}>{due}</span>}
             </Link>
@@ -41,9 +41,30 @@ function Frame({ children }: { children: React.ReactNode }) {
           <SaveStatus />
         </div>
         <Link className="btn acct" href="/account" aria-current={path === "/account" ? "page" : undefined}>Your account</Link>
+        <Me here={path === "/account" || path === "/notes"} path={path} />
       </aside>
       <main className="main"><div>{children}</div></main>
     </div>
+  );
+}
+
+/** On phones: a profile button in the top corner, with Notes and the account behind it. */
+function Me({ here, path }: { here: boolean; path: string }) {
+  const menu = useRef<HTMLDivElement>(null), close = () => menu.current?.hidePopover();
+  return (
+    <>
+      <button className={`me${here ? " here" : ""}`} popoverTarget="me-menu" aria-label="Profile menu">
+        <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+      </button>
+      <div id="me-menu" ref={menu} popover="auto" className="meMenu">
+        <Link href="/notes" onClick={close} aria-current={path === "/notes" ? "page" : undefined}>
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3h12v18H6zM9 8h6M9 12h6" /></svg>Notes
+        </Link>
+        <Link href="/account" onClick={close} aria-current={path === "/account" ? "page" : undefined}>
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>Your account
+        </Link>
+      </div>
+    </>
   );
 }
 
