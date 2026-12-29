@@ -1,0 +1,1532 @@
+[
+  {
+    "n": 1,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two library branches share a catalog. A reader returns a book at one branch while the other branch is offline. When should the other screen change?",
+        "explain": "Start with what the learner needs to do. Finishing a lesson is a function. Seeing it on another device within a time limit is a quality requirement. Sync means bringing the two copies into agreement. An API is the agreed way an app asks a service to read or save something. Give the service a measurable goal, including the moment the clock starts."
+      },
+      {
+        "analogy": "A school keeps a permanent graduation record and a movable bookmark in a textbook. Moving the bookmark cannot revoke a diploma.",
+        "explain": "Split the screen into two facts. The set of finished lessons answers “What have I earned?” A single position answers “Where was I reading?” A phone that last saw lesson 49 knows nothing about 50. Treating its missing entry as an instruction to delete 50 would destroy information. Combine the completed sets and update the position separately."
+      },
+      {
+        "analogy": "A bus tracker refreshes every minute. Even an instant bus location update can spend almost a minute waiting for the next refresh.",
+        "explain": "Polling means asking for changes on a schedule. Draw a timeline with three stretches from reconnect to the next poll, from the request to the reply, and from the reply to the painted screen. Each stretch spends some of the same ten seconds. Faster polling reduces the first stretch but makes every connected device send more requests."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Laptop",
+      "Progress API",
+      "Records",
+      "Phone"
+    ],
+    "arrows": [
+      "sends",
+      "saves",
+      "sync to"
+    ],
+    "icons": "csdc"
+  },
+  {
+    "n": 2,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        1,
+        2,
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two clerks fill different boxes on a form. Mailing back a whole old photocopy can wipe out the other clerk’s work.",
+        "explain": "A record groups related values. Each named value, such as note or completed, is a field. Have the editing device say which field it changed. A missing field means “leave it alone.” A supplied empty note can mean “erase my note.” A server that treats those messages alike makes intentional erasure or safe editing impossible."
+      },
+      {
+        "analogy": "Combine two guest lists by including each guest once. Reversing the order of the lists leaves the same group.",
+        "explain": "Choose a merge rule for each kind of information. For completion, either device can supply proof that the lesson is done. Repeating the same completion should have no additional effect. That property is called idempotence. For a changed note, first check whether another writer edited the same text. Compare both arrival orders in a test."
+      },
+      {
+        "analogy": "Two editors replace the same headline. Printing both headlines end to end may make the article meaningless.",
+        "explain": "A conflict occurs when two valid edits cannot be combined safely by the rule you chose. A clock only tells you when a device thinks it wrote something. It cannot tell you what the author intended. Keep both drafts, identify the version each started from and let the author choose. Independent fields can still sync immediately."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "Record",
+      "Laptop",
+      "Phone",
+      "Merge rules"
+    ],
+    "arrows": [
+      "copy",
+      "copy",
+      "completion",
+      "note"
+    ],
+    "icons": "ddcs"
+  },
+  {
+    "n": 3,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A waiter writes an order on a pad before walking to the kitchen. If interrupted, the waiter can still see what needs delivering.",
+        "explain": "An app’s working memory vanishes when it closes. Durable storage is designed to survive that restart. An outbox is a saved list of work waiting to be sent. Save the change and its unique operation number before showing “saved on this device.” Restart the app before sending anything to test that the pending edit reappears."
+      },
+      {
+        "analogy": "A parcel receipt names one parcel. Receiving it says nothing about the next box waiting by the door.",
+        "explain": "A commit is the moment a database makes a change permanent under its storage guarantees. An acknowledgment is the reply that tells the sender what happened. A connection can break between those moments. Keep the operation until a matching reply arrives. Reuse its number on retry so the server can recognize an already committed edit."
+      },
+      {
+        "analogy": "A printed bank statement is yesterday’s snapshot. You still need to remember the purchases you made this morning.",
+        "explain": "A refresh replaces the local picture of what the server knows. A newer local edit may still be waiting to travel. First load the confirmed server data, then apply pending local edits on top for display. When the server confirms one, remove only that entry. Test a refresh between two edits and a restart after the first reply."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Phone",
+      "Local outbox",
+      "Sync API",
+      "Database"
+    ],
+    "arrows": [
+      "queues",
+      "delivers",
+      "commits"
+    ],
+    "icons": "cdss"
+  },
+  {
+    "n": 4,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A library catalog number identifies a book. Borrowing and returning it are different actions on the same book.",
+        "explain": "A resource is something you can name, such as one note. The address /notes/3 identifies it. HTTP is the set of message rules used here. GET asks for the current representation, and PATCH proposes a partial change. A reply can include an ETag, a label for the version you received. Save that label alongside the draft."
+      },
+      {
+        "analogy": "A ticket machine can issue a ticket, ask for missing details or tell you the chosen seat has already sold. Each answer calls for a different action.",
+        "explain": "A response contains a status code and sometimes a body with more detail. A 200 can carry the updated note. A 204 reports success without a body. A 400 can signal malformed input. A 412 here says the version condition failed. Document how the app should recover from each outcome so users keep their work."
+      },
+      {
+        "analogy": "A bid is valid only while the displayed price is unchanged. The cashier must check the price at the moment of purchase.",
+        "explain": "A precondition is a rule that must still be true when a change happens. If-Match asks the server to apply an edit only to a matching version. Carry the check into the write itself. Otherwise another edit could slip between reading the version and changing the row. On a mismatch, fetch the current draft before trying again."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Editor",
+      "Notes API",
+      "Revision",
+      "Note row"
+    ],
+    "arrows": [
+      "requests",
+      "checks",
+      "guards"
+    ],
+    "icons": "cssd"
+  },
+  {
+    "n": 5,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A receptionist translates a visitor’s request into an appointment form. A clinician decides what care is appropriate.",
+        "explain": "Separate work by the reason it might change. An adapter translates incoming web data into a command the application understands. The domain is the subject of the application, here learning progress. Its rules decide whether an edit is allowed. If a file importer arrives tomorrow, give it its own adapter and reuse the decision."
+      },
+      {
+        "analogy": "An electrical socket defines how a lamp connects. The lamp can work with different generators behind that socket.",
+        "explain": "An interface describes the operations and outcomes another part of the program can rely on. A repository hides how records are stored. Give it an operation such as “save if revision matches” with saved and conflict outcomes. Separate read and save calls would force each caller to solve the race between them."
+      },
+      {
+        "analogy": "A driving simulator lets you practice a sudden stop repeatedly. A road test still checks how the real vehicle responds.",
+        "explain": "A test double stands in for a real dependency. A fake repository might keep records in a Python dictionary. Set its revision to 13 and request 12 to trigger a conflict on demand. This checks the application’s response. A separate integration test should send two competing writes to the real database to verify its guarantee."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Web request",
+      "Adapter",
+      "Policy",
+      "Repository"
+    ],
+    "arrows": [
+      "parsed by",
+      "calls",
+      "uses"
+    ],
+    "icons": "cssd"
+  },
+  {
+    "n": 6,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "An older address form has no box for a delivery code. Submitting the form should leave an existing code intact.",
+        "explain": "Compatibility means that versions released at different times can keep working together. Phones update slowly. A newer app may add a bookmarks list while an older app still edits page numbers. Define what an absent list means before shipping. Also test how older readers handle unfamiliar fields in replies."
+      },
+      {
+        "analogy": "An untouched grocery list and a deliberately crossed-out list mean different things, even if both arrive with no new items.",
+        "explain": "Validation checks whether a message follows the contract before changing data. Check whether the bookmarks key exists before looking at its value. If present, require a list of valid lesson numbers. An empty list deliberately clears bookmarks. Reject an invalid list as a whole so a partly applied update cannot surprise the learner."
+      },
+      {
+        "analogy": "A railway installs the new ticket readers before issuing new tickets. The old tickets keep working during the transition.",
+        "explain": "A schema describes the shape of stored data. First expand storage so it can hold the new field. Next deploy readers that understand both formats. Then let selected clients write bookmarks. Watch rejected requests and unexpected clears. If errors rise, switch off new writes while leaving already saved bookmarks readable."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Older app",
+      "Partial edit",
+      "Adapter",
+      "Record"
+    ],
+    "arrows": [
+      "sends",
+      "checked by",
+      "updates"
+    ],
+    "icons": "cisd"
+  },
+  {
+    "n": 7,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A librarian who usually finds books by author arranges the shelves differently from one who mostly receives requests by subject.",
+        "explain": "A table stores records as rows with named columns. A query asks for particular rows. Write down the common questions before choosing columns. “Show my course” needs a learner and course. “Open one lesson” adds a lesson number. In this model those three values together identify a single row. A uniqueness rule can prevent accidental duplicates."
+      },
+      {
+        "analogy": "A phone directory sorted by surname and then first name is quick to browse by surname. Finding every Alex takes more work.",
+        "explain": "An index is an extra ordered structure that helps the database find rows. In a typical ordered index on learner, course and lesson, one learner’s courses sit together. Matching the first two fields narrows the search to a small range. An index takes space and needs updating on writes. Add it for a measured need."
+      },
+      {
+        "analogy": "A delivery planner can take a shortcut to one house or drive every street for a neighborhood mailing.",
+        "explain": "A query plan lists the steps a database chooses to answer a question. A scan examines many rows in order. An index lookup can jump to matches but may require extra trips to fetch their contents. Compare rows examined with rows returned on realistic data. A scan can be cheaper when almost everyone qualifies."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Course page",
+      "Progress API",
+      "Index",
+      "Table row"
+    ],
+    "arrows": [
+      "asks",
+      "looks up",
+      "points to"
+    ],
+    "icons": "csdd"
+  },
+  {
+    "n": 8,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two housemates each take a photo of an empty shopping list, add a different item and replace the list with their own photo.",
+        "explain": "Concurrency means operations overlap in time. Split each edit into read, compute and write. Let both reads finish first. If both writers then replace the whole note, both can receive success while only the last text remains. This lost update is easy to miss when testing one request at a time. Write down the exact order that exposes it."
+      },
+      {
+        "analogy": "A numbered claim ticket works until someone redeems it. The clerk checks and stamps the ticket in one motion.",
+        "explain": "Optimistic locking lets people edit freely and checks for intervening changes when saving. Each accepted edit advances a revision number. The database compares the supplied revision and changes the row in one indivisible operation, called an atomic operation. A count of zero updated rows means the requested version was unavailable. Keep the draft for recovery."
+      },
+      {
+        "analogy": "A shared whiteboard works well for occasional edits. A classroom trying to rewrite one line at once spends most of its time starting over.",
+        "explain": "Contention describes competing attempts to use the same resource. Measure conflict frequency per record, since a single popular note can hide inside a healthy average. Automatic retries help when a change can be recalculated safely. For competing prose, repeated blind writes risk erasing meaning. Split independent sections or invite a deliberate merge."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "Version 7",
+      "Writer A",
+      "Writer B",
+      "Notes API"
+    ],
+    "arrows": [
+      "read",
+      "read",
+      "save A",
+      "save B"
+    ],
+    "icons": "dccs"
+  },
+  {
+    "n": 9,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two students annotate copies of the same worksheet. Keeping a blank original lets the teacher identify exactly what each student changed.",
+        "explain": "A three-way merge uses the common starting text, your draft and the current saved text. Compare each draft to the starting point. If only one changed, the other still contains the original and can safely give way. If both changed to the same value, accept it once. The remaining cases need closer inspection."
+      },
+      {
+        "analogy": "A recipe editor writes “double the salt” while a second writes “remove salt.” Combining both instructions creates a contradiction.",
+        "explain": "Overlapping edits can disagree even when both are grammatically valid. Show the original beside both proposals and highlight what differs. Automatically merging independent lines may be reasonable for some notes, but even different lines can make contradictory promises. For a short instruction, ask the writer to choose the intended meaning."
+      },
+      {
+        "analogy": "Two people agree on a new meeting time. Before confirming, they check that the room is still free.",
+        "explain": "Resolving a conflict creates a new edit. While the author decides, another device may save again. Keep the revision shown in the comparison view and use it as a condition when submitting the resolution. If that condition fails, preserve the proposed resolution as a draft and compare it against the new server text."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Original",
+      "Two drafts",
+      "Merge view",
+      "New revision"
+    ],
+    "arrows": [
+      "copied to",
+      "compared by",
+      "saves"
+    ],
+    "icons": "ddcd"
+  },
+  {
+    "n": 10,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        0
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A courier gathers outgoing letters while a road is closed. The longer the closure, the larger the bag needed for the next trip.",
+        "explain": "There are two directions to catch up. The outbox holds your unsent edits. The server’s change log holds updates you missed from other devices. Estimate local storage by multiplying edits per hour by offline hours and typical bytes per edit. Send manageable batches and keep unconfirmed edits until their acknowledgments arrive."
+      },
+      {
+        "analogy": "A bookmark belongs after the last page you actually read. Moving it to the end of a delivered chapter could skip pages after an interruption.",
+        "explain": "A cursor tells a service where to continue. A checkpoint is the cursor you have safely recorded. Ask for events after it in a stable order. Apply the events before advancing the checkpoint. A crash between those steps can bring back an event. Check its unique ID so replay leaves the same result."
+      },
+      {
+        "analogy": "A newspaper stand keeps only a week of back issues. Someone away for months needs a current summary before following daily updates.",
+        "explain": "Retention is how long old changes remain available. When a cursor is older than the available history, returning an empty page falsely suggests the device is current. Fetch a complete snapshot paired with its position in the log, keep local edits separate, then read later changes. The paired position closes the gap during download."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Change log",
+      "Event batch",
+      "Local copy",
+      "Checkpoint"
+    ],
+    "arrows": [
+      "serves",
+      "applied to",
+      "advances"
+    ],
+    "icons": "didd"
+  },
+  {
+    "n": 11,
+    "trace": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A customer calls twice about the same order after a dropped call. Quoting the same reference helps the clerk find the original result.",
+        "explain": "A timeout means the caller stopped waiting. The save might already have succeeded. Generate a request ID once for an intended operation and reuse it for retries. Store the result with that ID in the appropriate account scope. Reject a reused ID with a different payload, since the old answer would describe a different request."
+      },
+      {
+        "analogy": "Two different people submit the same expense receipt. The claim numbers differ, but the receipt is payable only once.",
+        "explain": "A business key describes what must be unique in the real world. For a one-time lesson reward it might combine enrollment, lesson and reward type. Two devices can generate different request IDs for that same reward. Enforce uniqueness where the credit is stored so even simultaneous requests cannot both create it."
+      },
+      {
+        "analogy": "A cashier writes both the payment and its receipt into the same bound ledger. A later clerk can reconstruct what happened.",
+        "explain": "A transaction groups related database changes so they commit together or leave no committed part. Put the reward and the saved request result in that group. If the service stops before committing, retrying can start again. If it stops after committing, look up the recorded outcome. Test both interruptions and count the actual credits."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Two devices",
+      "Request log",
+      "Reward key",
+      "Ledger"
+    ],
+    "arrows": [
+      "submit",
+      "checks",
+      "protects"
+    ],
+    "icons": "cddd"
+  },
+  {
+    "n": 12,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A café needs enough staff for the morning rush as well as the average day. People checking their orders also occupy the counter.",
+        "explain": "A capacity budget counts work per unit of time. Divide active learners by seconds between saves to estimate writes each second. Multiply by a burst factor for a busy interval. Count polls separately because a learner can read without editing. Add simultaneous loads only after expressing them in the same units. Reads and writes may have different costs."
+      },
+      {
+        "analogy": "A post office accepts outgoing mail and keeps a separate list of deliveries for pickup. A receipt ties each parcel to its record.",
+        "explain": "Walk the design in both directions. A device queues a numbered edit. The API checks its owner and version, commits the edit and its change record together, then acknowledges it. Another device asks for changes after its checkpoint. The shared transaction keeps a successful save from disappearing between storage and the feed."
+      },
+      {
+        "analogy": "An architect shows how a building handles an evacuation and points to the test result supporting the exit plan.",
+        "explain": "A design defense connects each choice to evidence. Describe one promise, a failure that could break it and a test that would catch the failure. For example, drop a reply after commit during peak load. Count rewards and measure reconnect delay on a second device. State what result would make you change the polling interval or storage design."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Devices",
+      "Progress API",
+      "Database",
+      "Change log"
+    ],
+    "arrows": [
+      "sync with",
+      "commits",
+      "feeds"
+    ],
+    "icons": "csdd"
+  },
+  {
+    "n": 13,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A stadium counts fans per minute, but its turnstiles are rated in people per second. You need the same time unit before comparing them.",
+        "explain": "One visitor can generate several requests. A read asks for information. A write changes something, such as placing a temporary hold on seats. Begin with a single visitor’s journey and count each operation. Multiply by visitors per second to find requests per second, often shortened to RPS. Keeping units beside each number helps catch mistakes."
+      },
+      {
+        "analogy": "A train empties onto the platform in seconds. Dividing all passengers by the length of the day hides the crowded minute.",
+        "explain": "A burst factor compares a busy rate with a baseline rate. A factor of five means five times as many requests in each second of the modeled rush. Specify how long the rush lasts. A short spike might fit in a small waiting line, while the same rate sustained for minutes can exhaust every waiting slot."
+      },
+      {
+        "analogy": "A truck carrying posters fills up faster than one carrying ticket stubs, even when both make the same number of deliveries.",
+        "explain": "Bandwidth measures how much data can cross a connection per second. Multiply response size by responses per second. A byte contains eight bits, which matters when comparing megabytes per second with network capacity in megabits per second. A content delivery network, or CDN, keeps public files near viewers. The origin is the service supplying the original data."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Fans",
+      "Gateway",
+      "Booking API",
+      "Inventory"
+    ],
+    "arrows": [
+      "visit",
+      "routes",
+      "queries"
+    ],
+    "icons": "cssd"
+  },
+  {
+    "n": 14,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Nineteen diners get food quickly while one waits an hour. The average hides how different the evening felt for that last diner.",
+        "explain": "Latency is the time from a request to its outcome. A percentile marks a position in a sorted list. The tail is the slow end of that list. To find a nearest-rank percentile by hand, count from one and round the calculated position upward. In a small sample one changed measurement can move the boundary substantially."
+      },
+      {
+        "analogy": "A restaurant can shorten its reported wait by turning away half its customers at the door. Track who actually gets a meal.",
+        "explain": "Write a row for every attempt. Record start time, end time and whether the response was useful. A timeout is an outcome too, even if the final server duration is unknown. Compare the distribution for successful replies with the failure count for all attempts. Otherwise a new release could seem faster simply because slow customers disappeared."
+      },
+      {
+        "analogy": "A single shopper repeatedly joining a checkout line creates fewer new arrivals as the line slows down. A bus unloading shoppers follows its own timetable.",
+        "explain": "A load driver is a program that sends test requests. Choose whether the next request depends on the previous reply. Record intended starts, actual starts and completions separately. If the driver itself falls behind, a quiet server may reflect a weak test. Repeat with the same input mix and duration before comparing releases."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Load driver",
+      "Service",
+      "Durations",
+      "Report"
+    ],
+    "arrows": [
+      "calls",
+      "logs",
+      "sorted into"
+    ],
+    "icons": "csdi"
+  },
+  {
+    "n": 15,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Water can flow through a pipe at ten liters a second while twenty liters are inside. Flow and the amount present describe different things.",
+        "explain": "Throughput counts completed requests per second. Concurrency counts requests currently in progress, including those waiting. A request that stays twice as long occupies a place for twice as long. Under steady conditions, doubling average duration at the same throughput doubles average work in progress. A queue growing without limit breaks the steady-state assumption."
+      },
+      {
+        "analogy": "A hotel has thirty cleaners but only ten master keys. Hiring more cleaners leaves the same wait for keys.",
+        "explain": "A worker handles a task. A connection is a reusable channel to the database. A pool lends out a limited number of channels and takes them back after use. Separate time waiting to borrow one from time spent using it. A connection held during unrelated work wastes capacity even if the query itself is quick."
+      },
+      {
+        "analogy": "A busy bakery hands out a limited number of pickup tickets. New customers can return later instead of blocking the doorway.",
+        "explain": "Backpressure tells the sender that the receiver is already busy. A bounded queue limits how many requests can wait. When full, refuse new work promptly and suggest when to retry. If every client retries at exactly the same time, another wave arrives. Small random delays spread the work. Measure both refusals and waiting time."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Requests",
+      "Workers",
+      "Connections",
+      "Database"
+    ],
+    "arrows": [
+      "wait for",
+      "borrow",
+      "query"
+    ],
+    "icons": "cssd"
+  },
+  {
+    "n": 16,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A café keeps today’s menu on a board. Staff can answer from the board until someone needs to fetch a fresh copy from the kitchen.",
+        "explain": "A cache is a fast place to keep a reusable copy. The application looks up a key such as event 42. Finding the copy is a hit. On a miss the application goes to the original store and saves a copy for later readers. This pattern is called cache aside because the application coordinates both stores. Follow a cold first visit and then a repeat visit."
+      },
+      {
+        "analogy": "A train timetable printed ten minutes ago can already be wrong if the printer used yesterday’s schedule.",
+        "explain": "Time to live, or TTL, tells the cache how long to keep a copy usable after insertion. Data may already have been old at that moment. Choose an acceptable delay for each field. Displaying an old poster may be harmless. Promising a seat on the strength of an old count could disappoint a buyer. Only the reservation service can make that promise."
+      },
+      {
+        "analogy": "When the board goes blank, fifty customers might each ask the kitchen for a menu. One runner can fetch it for everyone.",
+        "explain": "A stampede happens when many misses for the same item send duplicate work to a slower service. Keep track of the refresh already running for that key. Other readers can wait for that result and share it. Set a maximum wait and release waiting readers on failure. Separate application instances need coordination to share the same refresh."
+      }
+    ],
+    "layout": "fork",
+    "nodes": [
+      "Catalog API",
+      "Cache",
+      "Origin",
+      "Response"
+    ],
+    "arrows": [
+      "look up",
+      "on miss",
+      "supplies"
+    ],
+    "icons": "csdd"
+  },
+  {
+    "n": 17,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two cashiers see the last concert wristband in a display case. Each can promise it before either reaches for it.",
+        "explain": "A race occurs when the outcome depends on the order of overlapping operations. Reading a positive count proves what was available at the instant of that read. Another request can act before you write. Describe the rule you must preserve as “confirmed seats plus live holds can never exceed capacity.” Test with two buyers starting together."
+      },
+      {
+        "analogy": "A vending machine checks stock and releases a product in one protected turn. The next customer sees the new count.",
+        "explain": "A predicate is a condition that evaluates to true or false. Here it asks whether enough seats remain for the entire request. Put that condition inside the database update that reduces stock. Verify how many rows changed. Create the hold in the same transaction so a failed insert cannot leave stock missing. Reject zero or negative quantities first."
+      },
+      {
+        "analogy": "A hotel keeps a room for you until six. Once you check in, the six o’clock release should leave the occupied room alone.",
+        "explain": "A hold temporarily removes seats from sale. Give it an identity, an expiration time and a state. Payment can change an active hold to confirmed. A cleanup process can change an overdue active hold to expired and return its seats. Both transitions must check the current state so only one wins and repeated cleanup cannot add extra seats."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "Last seat",
+      "Buyer A",
+      "Buyer B",
+      "Hold API"
+    ],
+    "arrows": [
+      "shown",
+      "shown",
+      "request",
+      "request"
+    ],
+    "icons": "dccs"
+  },
+  {
+    "n": 18,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A parcel moves from packed to shipped to delivered. A tracking page should never offer to ship a delivered parcel again.",
+        "explain": "A state machine lists the possible conditions of an object and which changes are legal. Draw each state as a circle and each allowed action as an arrow. A booking can go from pending to held or rejected. A user interface can also be uncertain while waiting for a reply. That uncertainty describes what the client knows."
+      },
+      {
+        "analogy": "A cashier who knows the show sold out can offer another date. A cashier waiting for a terminal response should first look up the sale.",
+        "explain": "Design the next action for each outcome. A confirmed rejection can show current alternatives and keep the buyer’s preferences. A timeout needs a pending message with a status check. Repeating a purchase under a fresh identifier can create two reservations. Keep the original request identifier visible to the recovery process."
+      },
+      {
+        "analogy": "A shop compares its till receipts with the items left on the shelf after closing. Each discrepancy gets investigated.",
+        "explain": "Reconciliation compares independent records to find disagreements. Look up the booking by its original identifier and compare the answer with the local screen. On the server, compare active holds, confirmed sales and remaining stock with the original capacity. When facts disagree, keep evidence and investigate before automatically returning seats."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Event page",
+      "Hold API",
+      "Decision",
+      "Buyer"
+    ],
+    "arrows": [
+      "requests",
+      "records",
+      "guides"
+    ],
+    "icons": "csic"
+  },
+  {
+    "n": 19,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A clerk writes a reservation in a ledger and then phones the customer. An interruption between tasks can leave either side unaware of the other.",
+        "explain": "A side effect is a change outside the running function, such as saving a booking or sending a message. Two independent writes create a gap where a crash can split their outcomes. Sending first risks a false confirmation. Saving first can leave a silent booking. Make a durable promise to send as part of the booking itself."
+      },
+      {
+        "analogy": "A shipping label is filed alongside each paid order. A separate courier collects outstanding labels later.",
+        "explain": "An event describes something that already happened. Store the booking and an unsent event in the same database transaction. A relay is a process that reads those saved events and forwards them to a queue. If forwarding fails, the saved event remains available. If forwarding succeeds but the relay crashes, a duplicate delivery is possible."
+      },
+      {
+        "analogy": "A correction to a reservation can arrive before the original letter. A reference number groups the letters and a revision number orders them.",
+        "explain": "Use the event ID to recognize a duplicate and a per-booking sequence number to reason about order. If revision three arrives before revision two, decide whether to wait, fetch missing information or load the latest complete state. A cancellation arriving late must never revive a booking. Unrelated bookings can usually move independently."
+      }
+    ],
+    "layout": "fork",
+    "nodes": [
+      "Transaction",
+      "Booking",
+      "Outbox",
+      "Relay"
+    ],
+    "arrows": [
+      "saves",
+      "queues",
+      "feeds"
+    ],
+    "icons": "ddds"
+  },
+  {
+    "n": 20,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A courier returns when nobody signs for a parcel. A missing signature can also mean the parcel arrived but the paperwork was lost.",
+        "explain": "A broker keeps messages until a worker confirms processing. The confirmation is an acknowledgment. Confirm too early and work may vanish after a crash. Confirm after doing the work and a crash may cause the same message to return. This is why a system promising at least one delivery still needs a plan for repeated effects."
+      },
+      {
+        "analogy": "A print shop uses a job number to check whether it has already printed your invitations. Bringing the same ticket back retrieves the existing job.",
+        "explain": "Deduplication means recognizing repeated attempts at the same work. A local record alone leaves a gap if an external email provider succeeds just before the worker crashes. Pass a stable key to a provider that remembers outcomes for the full retry period. If that guarantee is unavailable, look up the previous result before deciding to send again."
+      },
+      {
+        "analogy": "Redialing a busy number later might work. Redialing a nonexistent number forever just blocks the phone.",
+        "explain": "Classify errors before retrying. A temporary outage may clear. A message missing its destination needs correction. Backoff increases the delay between attempts, and jitter adds a small random variation to spread retries. After a fixed limit, set the message aside with a reason and an owner. Decide how to replay it safely once fixed."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Broker",
+      "Worker",
+      "Provider",
+      "Receipt"
+    ],
+    "arrows": [
+      "delivers",
+      "sends key",
+      "records"
+    ],
+    "icons": "sssd"
+  },
+  {
+    "n": 21,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Letters keep arriving during a postal strike. Each hour adds another pile even when the sorting office is closed.",
+        "explain": "A queue stores work until a worker can take it. The backlog is unfinished work. Over an interval, add new jobs to the old count and subtract completed jobs. During a total outage the completion rate is zero. Convert minutes to seconds before multiplying by a per-second arrival rate. Repeated attempts at the same job still cost capacity."
+      },
+      {
+        "analogy": "A bath drains slowly with the tap still running. Only the difference between outgoing and incoming water lowers the level.",
+        "explain": "Recovery time depends on spare capacity. Subtract new arrivals per second from successful completions per second. Divide the waiting count by that positive difference to estimate seconds to clear. A zero difference means the queue stays the same size. A negative difference means it grows even though workers are completing jobs."
+      },
+      {
+        "analogy": "An emergency room treats urgent cases first and still checks how long everyone else has been waiting.",
+        "explain": "A priority policy decides who receives scarce capacity. Separate time-sensitive confirmations from routine reminders. Reserve some capacity for ordinary work so it cannot wait forever, a problem called starvation. Track the age of the oldest item in each group alongside its size. One forgotten confirmation can matter more than a thousand fresh reminders."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Events",
+      "Queue",
+      "Workers",
+      "Provider"
+    ],
+    "arrows": [
+      "enter",
+      "drained by",
+      "contact"
+    ],
+    "icons": "idss"
+  },
+  {
+    "n": 22,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A ticket office promises an accurate answer within two minutes. A prompt and correct “sold out” keeps that promise.",
+        "explain": "A service level indicator, or SLI, is a measurement of what users experience. Define which actions count, which qualify as good and how long you observe them. Divide good actions by eligible actions. Separate malformed requests from legitimate requests that failed. Measure at the user-facing boundary so time spent waiting is included."
+      },
+      {
+        "analogy": "A delivery company promises 999 on-time parcels out of every thousand. A single late delivery uses the full allowance for that batch.",
+        "explain": "A service level objective, or SLO, is the target for the indicator. The error budget is the allowance left by that target. Subtract the target fraction from one and multiply by eligible requests. Count a slow and incorrect request as one bad outcome if the objective measures journeys. Track serious correctness violations separately."
+      },
+      {
+        "analogy": "A fuel gauge tells you how much remains. The speed at which it drops tells you how soon you need to stop.",
+        "explain": "An alert should identify a condition that needs action. Compare recent bad outcomes per minute with the budget left for the window. A fast spike can consume the allowance before a long average moves. A steady trickle can also exhaust it. Include a link to the affected journey and a first check for the person responding."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Requests",
+      "Outcomes",
+      "Monitor",
+      "Alert"
+    ],
+    "arrows": [
+      "produce",
+      "counted by",
+      "triggers"
+    ],
+    "icons": "idii"
+  },
+  {
+    "n": 23,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "An editor moves “send acceptance letter” above “approve application” in a checklist. Every word looks familiar, but the new order breaks the process.",
+        "explain": "A diff shows lines removed and added by a change. Read the surrounding function to reconstruct the order of events before and after. Circle anything that talks to storage or another service. For each step ask what remains visible if execution stops there. Use the same questions for a human or an AI contribution."
+      },
+      {
+        "analogy": "A mechanic reproduces a brake fault on a test rig, makes a repair and repeats exactly the same test.",
+        "explain": "A regression test captures an old failure so it cannot quietly return. Arrange a known starting state, trigger one action and assert the observable result. A fake email service can record send attempts. Force the database to refuse the commit and inspect both the booking and the send record. Also check that a valid booking still gets a confirmation."
+      },
+      {
+        "analogy": "A bakery tries a new oven on one tray while the old oven bakes an identical tray. Both trays use dough from the same batch.",
+        "explain": "A canary is a small release exposed to a limited share of real work. The control keeps using the previous version. Compare like customers over the same interval. Decide which errors stop the trial immediately and how many observations you need for ordinary performance comparisons. A clean small trial cannot guarantee rare failures are absent."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Patch",
+      "Booking API",
+      "Failure test",
+      "Canary"
+    ],
+    "arrows": [
+      "changes",
+      "tested by",
+      "gates"
+    ],
+    "icons": "dssi"
+  },
+  {
+    "n": 24,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A hospital first asks which ward is affected and when symptoms started. That narrows the investigation while care continues.",
+        "explain": "Triage means deciding what needs attention first. Identify the affected customer action, its severity and when the change began. A cohort is a group sharing something such as a release version. A trace connects the steps of one request across services. Compare one failed trace with one successful trace to locate where their paths diverge."
+      },
+      {
+        "analogy": "A leaking pipe calls for shutting the affected valve while the plumber locates the crack. Closing the wrong valve could cut off the entire building.",
+        "explain": "Mitigation is a reversible action that reduces harm. A feature flag can switch off one path. A rollback restores an earlier release, which may no longer understand newly written records. Check that compatibility before redirecting traffic. Make one controlled change, record the time and check whether the affected group improves."
+      },
+      {
+        "analogy": "After power returns, a supermarket checks the refrigerators and discards spoiled stock before reopening.",
+        "explain": "Recovery has a current-work check and a historical check. Send a fresh booking through the normal path, then inspect the records created during the outage. Match sales and live holds against capacity. A follow-up action should name who owns it, how it will be tested and when it will be reviewed. Separate observed evidence from suspected causes."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Alert",
+      "Trace view",
+      "Traffic switch",
+      "Bookings"
+    ],
+    "arrows": [
+      "opens",
+      "guides",
+      "protects"
+    ],
+    "icons": "iisd"
+  },
+  {
+    "n": 25,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two students hand in notebooks with identical covers. A librarian checks the borrower’s identity and the ownership label before opening either notebook.",
+        "explain": "Start with a concrete promise. The tutor should answer from material this learner may read, identify the supporting passage and admit missing evidence. Authentication tells the service who is asking. Authorization decides which documents they can use. A shared workspace can contain several courses with different access rules. A filename alone proves neither ownership nor permission."
+      },
+      {
+        "analogy": "A librarian first selects shelves open to you, then looks for pages about your question and ranks the useful ones.",
+        "explain": "Retrieval means finding relevant material before writing an answer. Split long files into passages with source and permission information. Apply the learner’s access rules to the search. Rank the remaining passages by relevance, then pass a small selection to the language model. Keep source identifiers so the learner can inspect the original evidence."
+      },
+      {
+        "analogy": "A teacher can point to a chapter on exams and still admit the book gives no date for the next one.",
+        "explain": "Abstention means choosing to withhold an unsupported answer. A passage can mention the right subject while failing to support the requested fact. Compare each important claim with the passage it cites. If the date is missing, explain what is missing and ask for the relevant schedule. Test a question with no answer in the course."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Learner",
+      "Tutor API",
+      "Allowed files",
+      "Answer"
+    ],
+    "arrows": [
+      "asks",
+      "filters",
+      "support"
+    ],
+    "icons": "csdd"
+  },
+  {
+    "n": 26,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A teacher writes an answer key before marking papers. Changing the key to match each student’s answer would hide the mistakes.",
+        "explain": "Ground truth is a reference you trust for a specific evaluation. For each question, record the learner’s access scope, the relevant passage IDs and what counts as sufficient support. Include similar titles from other courses and questions with no answer. Keep a separate set aside to check whether improvements transfer to examples you have never tuned against."
+      },
+      {
+        "analogy": "You need four ingredients and bring home five items, three of which are on the list. How complete is dinner, and how much of the bag was useful?",
+        "explain": "Recall asks how many required passages you found. Divide the number of distinct relevant matches by the number required. Precision asks how many returned passages were useful. Divide those same matches by the number returned. The letter k in recall at k is the cutoff for the ranked list. State how you score an empty reference set separately."
+      },
+      {
+        "analogy": "A restaurant can serve excellent meals and still fail an allergy check. Average taste scores cannot cancel one unsafe dish.",
+        "explain": "Use separate checks for relevance and permission. A forbidden passage reaching the model is a failure even if the final answer never quotes it. Include tests for two users asking the same question and for access changing after an earlier search. Record the exact failed case so the next release must pass it before the team proceeds."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Test query",
+      "Retriever",
+      "Top results",
+      "Scorer"
+    ],
+    "arrows": [
+      "sent to",
+      "returns",
+      "checked by"
+    ],
+    "icons": "dsdi"
+  },
+  {
+    "n": 27,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A coat-check tag needs both a venue and a number. Two venues can each have a coat numbered seven.",
+        "explain": "A cache key describes when two requests can safely reuse an answer. Matching question text is insufficient for private material. Include the workspace, relevant access scope, source versions and question. A permission revision is a number that changes when access changes. A match still depends on an up-to-date permission decision and the same underlying evidence."
+      },
+      {
+        "analogy": "A hotel changes the lock when a guest checks out. The old key may still exist in someone’s pocket, but the door should refuse it.",
+        "explain": "Invalidation makes an older cached result unusable. A service can remove matching entries or advance a revision so older entries no longer match. Deletion can take time to reach every copy. Check current permission at use time and withhold private answers when that check cannot complete. Rebuild the answer from permitted sources when necessary."
+      },
+      {
+        "analogy": "A receptionist checks a visitor’s pass at the entrance. A meeting is canceled while the visitor waits, so the receptionist checks again before opening the room.",
+        "explain": "An in-flight request has started but has yet to finish. Model generation can take long enough for permissions to change. For private responses, hold the output temporarily in a buffer, compare the latest grants before release and discard unsafe results. Streaming sends pieces early. Once sent, a piece cannot be recalled by a later check."
+      }
+    ],
+    "layout": "fork",
+    "nodes": [
+      "Request",
+      "Cache",
+      "Access check",
+      "Response"
+    ],
+    "arrows": [
+      "look up",
+      "verify",
+      "if allowed"
+    ],
+    "icons": "cdsd"
+  },
+  {
+    "n": 28,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        1,
+        2,
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two cooks prepare soup and bread at the same time. The meal can be served only after the slower dish and a final plating step.",
+        "explain": "A dependency means one step must wait for another. Draw arrows between steps that depend on each other. Add durations along each necessary chain. The longest chain sets the earliest finish and is called the critical path. Parallel searches started together cost the longer duration when both must finish, assuming no extra competition for resources."
+      },
+      {
+        "analogy": "A traveler has a fixed train departure. Spending extra minutes in the café leaves fewer minutes to find the platform.",
+        "explain": "A deadline is an absolute finish time. A timeout limits how long one call may wait. Pass the remaining time through each step and reserve enough for checking the answer. Giving every step the entire original timeout can multiply the user’s wait. Skip a retry that cannot finish and still leave time for verification."
+      },
+      {
+        "analogy": "A race organizer records split times for the same runner. Combining different runners’ slowest laps describes a race nobody ran.",
+        "explain": "Record one start and finish for the complete user journey. Keep the individual timings under the same request ID. To estimate the slow end of the distribution, sort actual end-to-end durations. Adding separate stage percentiles can combine delays that happened on different requests. Report time to first visible content and time to a verified answer separately."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "Question",
+      "Search A",
+      "Search B",
+      "Tutor"
+    ],
+    "arrows": [
+      "start",
+      "start",
+      "90 ms",
+      "160 ms"
+    ],
+    "icons": "cssi"
+  },
+  {
+    "n": 29,
+    "trace": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "Two printers charge different amounts per page. The cheaper one jams often, so you compare the cost of a complete usable booklet.",
+        "explain": "The denominator is the quantity below a division line. Here it should count successful tasks. Decide first what makes an answer acceptable, such as correct support and permitted sources. Add spending on every attempt, including rejected answers and retries. Divide by accepted answers. With zero accepted answers report no successes instead of a misleading zero cost."
+      },
+      {
+        "analogy": "Two runners compare times on the same course in the same weather. Comparing a downhill race with an uphill one would favor the easier route.",
+        "explain": "A paired test gives each model the same individual questions under the same conditions. Use one scoring guide, called a rubric. Mark where both pass, both fail or only one passes. Inspect disagreements by category. A route that gains simple questions while losing permission-sensitive ones may be unsuitable despite a higher total score."
+      },
+      {
+        "analogy": "One extra vote in a room of twenty changes the result far more than one vote in a stadium.",
+        "explain": "A sample is a small selection from the requests you expect in practice. Twenty very similar examples tell you little about rare inputs. Expand the sample across question types, document sizes and access rules. Keep a fresh group for final evaluation. Report the number of cases alongside each rate so the reader can judge its limits."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "Prompt set",
+      "Route A",
+      "Route B",
+      "Scorecard"
+    ],
+    "arrows": [
+      "same set",
+      "same set",
+      "grade",
+      "grade"
+    ],
+    "icons": "dssi"
+  },
+  {
+    "n": 30,
+    "trace": [
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        0
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A building’s electrical breaker trips after a fault. It keeps the circuit disconnected until a controlled check shows it can be used again.",
+        "explain": "A software breaker tracks recent failures. Closed means calls can pass through. Open means new calls skip the unhealthy service. Half-open lets a few trial calls through after a waiting period. A failed trial opens it again. These names come from electrical circuits, where a closed loop lets current flow."
+      },
+      {
+        "analogy": "A librarian can offer the original textbook when the tutor is absent. An unrelated worksheet would only create confusion.",
+        "explain": "A fallback is a smaller service you can still deliver when the preferred path fails. Define which requests it can handle and how you know. For instance, a verified passage lookup can help someone requesting a citation. A multi-step explanation may need to wait. Preserve permission and evidence checks on every route, including the simplest one."
+      },
+      {
+        "analogy": "A repaired bridge reopens to a handful of vehicles before taking a full rush-hour load.",
+        "explain": "A probe is a small trial request used to check recovery. A single quick response might be luck. Require a defined number of good trials, restore a small share of work and watch the results. Keep a way to return to fallback promptly. Check whether users are actually getting useful answers as well as fast responses."
+      }
+    ],
+    "layout": "fork",
+    "nodes": [
+      "Router",
+      "Primary",
+      "Fallback",
+      "Sources"
+    ],
+    "arrows": [
+      "closed",
+      "open",
+      "verify"
+    ],
+    "icons": "sssd"
+  },
+  {
+    "n": 31,
+    "trace": [
+      [
+        0
+      ],
+      [
+        2
+      ],
+      [
+        1,
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A plumber follows one tap back through its pipes to the supply. Studying every pipe in the building first would waste time.",
+        "explain": "An entry point is where an action first reaches your code. An endpoint is the server address and handler for a request. Follow one example, such as saving an answer with two citations. At each function record what arrives, what changes and what leaves. Stop when you can explain the result the learner actually sees."
+      },
+      {
+        "analogy": "A bakery supplies several cafés. To find who will notice a recipe change, follow the deliveries outward to all customers.",
+        "explain": "A dependency is something another piece of code relies on. Draw a directed arrow from each caller to the function it uses. To find who depends on a helper, follow arrows backward. Mark each visited function so a circular chain cannot lead you around forever. Check both the obvious web route and background jobs."
+      },
+      {
+        "analogy": "A tailor measures the original jacket before altering a sleeve. Those measurements catch a change to the shoulder that nobody requested.",
+        "explain": "Refactoring changes how code is organized while preserving its intended behavior. Capture the current output for a representative input before moving code. For the citation helper, include repeated references and an empty list. A passing test shows what the helper does today. Decide with the owner which behavior belongs in the contract before preserving a surprising result."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "App",
+      "Save route",
+      "Other caller",
+      "Shared rule"
+    ],
+    "arrows": [
+      "save",
+      "other",
+      "calls",
+      "calls"
+    ],
+    "icons": "cssd"
+  },
+  {
+    "n": 32,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A music app’s recently played list should put the latest song first, even if you played it yesterday too.",
+        "explain": "Turn an unclear request into examples a colleague can check. Define the input order, the meaning of recent and how many results fit. For a history listed oldest first, scan from the end. Keep a set of IDs already included and a list for display order. Stop after enough distinct permitted answers are collected."
+      },
+      {
+        "analogy": "A doorman checks invitations before counting guests toward a room limit. Counting people turned away can leave seats unused.",
+        "explain": "Review a suggested patch against the agreed behavior. A set can tell you quickly whether an ID is present, but returning that set alone loses the desired ordering. Test a repeat separated by another answer, a revoked answer at the front and a zero limit. Ask which of these would fail on the proposed code."
+      },
+      {
+        "analogy": "A cooking competition ends at the serving bell. A simpler finished dish beats five half-prepared courses.",
+        "explain": "A timebox is a fixed time allowance. Reserve the last few minutes for demonstrating the feature and describing limitations. Work backward to protect a verification period. Implement one small path from input to visible result, then add edge cases. If time runs short, postpone decorative changes and keep the access checks and basic tests."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "History",
+      "Recent list",
+      "Visible IDs",
+      "Tutor page"
+    ],
+    "arrows": [
+      "read by",
+      "filters",
+      "shown in"
+    ],
+    "icons": "dsdc"
+  },
+  {
+    "n": 33,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        1,
+        2,
+        3
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A city council records why it chose a bus route, what other routes it considered and when the decision should be revisited.",
+        "explain": "A decision record preserves the context behind a technical choice. State the user problem, competing options, evidence and downside you accept. Polling asks periodically for changes. Push lets a service send updates over an available channel. Either needs a recovery plan after disconnects. State a number that would make the current choice unacceptable."
+      },
+      {
+        "analogy": "Two gardeners disagree about watering schedules. They can compare similar plots using the same soil and measure both growth and water use.",
+        "explain": "Turn preferences into testable claims. Agree on the traffic, devices, failure cases and measurements before running the comparison. Use the same reconnect pattern for both designs. Count work on the server as well as delay at the screen. A teammate concerned about operating effort may also need evidence about recovery steps and maintenance."
+      },
+      {
+        "analogy": "A driving test includes a controlled stop. Smooth cruising alone tells the examiner little about how the driver handles trouble.",
+        "explain": "Plan a short demonstration around one observable promise. Record the starting state, perform the action and show the result on another device. Disconnect a device, repeat the action and demonstrate recovery. Point to the measurement behind your claim. Explain where your personal contribution ends and what you would test next."
+      }
+    ],
+    "layout": "parallel",
+    "nodes": [
+      "Workload",
+      "Push",
+      "Polling",
+      "Review"
+    ],
+    "arrows": [
+      "test",
+      "test",
+      "measure",
+      "measure"
+    ],
+    "icons": "cssi"
+  },
+  {
+    "n": 34,
+    "trace": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A bookstore asks for its top sellers. The answer changes depending on whether returns count and how books with equal sales are ordered.",
+        "explain": "An interview question is often an incomplete contract. Restate the inputs and the required output before reaching for a data structure. Ask whether two visits from one person both count. Define what happens if k is zero or exceeds the number of distinct lessons. Work one tie by hand so the interviewer can confirm your interpretation."
+      },
+      {
+        "analogy": "A vote counter puts one tally beside each candidate’s name, then sorts the tally sheet instead of sorting individual ballots.",
+        "explain": "A map stores a value under a key. Here the key is a lesson ID and the value is its running count. After one visit, increase only that ID’s count. Sorting the shorter list of unique IDs avoids sorting every visit. Big O describes how work grows as input increases. A single pass grows roughly in proportion to the visits."
+      },
+      {
+        "analogy": "A contest judge keeps only three finalists on the podium. A stronger challenger replaces the weakest finalist.",
+        "explain": "A heap is a structure that makes the item with highest chosen priority easy to remove. Keep the weakest current winner at the top, using lower count and then larger ID as weaker. Compare each candidate with that boundary. Even a small heap still needs reliable counts. If those no longer fit in memory, consider processing groups of IDs separately."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Visits",
+      "Map",
+      "Selector",
+      "Top IDs"
+    ],
+    "arrows": [
+      "counted in",
+      "ranked by",
+      "returns"
+    ],
+    "icons": "ddii"
+  },
+  {
+    "n": 35,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A newspaper makes one edition and sends it to many homes. A missed delivery at one address should trigger a trip to that address alone.",
+        "explain": "A producer creates an event when something changes. A subscriber registers a destination to receive it. A webhook is a request the producer’s service sends to that destination. Track the original event separately from each destination’s delivery. Agree what a successful acknowledgment means, how long retries continue and whether later events must wait for earlier ones."
+      },
+      {
+        "analogy": "A florist receives ten group orders. Each group names four homes, so the driver plans forty stops before any redelivery.",
+        "explain": "Fan-out means multiplying one incoming event into several outgoing jobs. Start with events per second and multiply by destinations per event. Then estimate additional attempts caused by failures. State whether your retry fraction means one extra attempt or many. A widespread outage can make failures happen together and exceed the average by a large margin."
+      },
+      {
+        "analogy": "A supermarket keeps a separate counter for complicated returns. One difficult return can no longer stop every checkout.",
+        "explain": "Isolation limits how much of a shared resource one customer can occupy. Give each destination a cap on simultaneous requests. Rotate ready destinations so responsive customers get a turn. If a destination requires strict order, one failed job may block later work for that destination. Decide how to pause, investigate and resume that stream without stopping others."
+      }
+    ],
+    "layout": "fork",
+    "nodes": [
+      "Queue",
+      "A, B, C",
+      "Subscriber D",
+      "Retry D"
+    ],
+    "arrows": [
+      "3 jobs",
+      "1 job",
+      "timeout"
+    ],
+    "icons": "sdss"
+  },
+  {
+    "n": 36,
+    "trace": [
+      [
+        0,
+        1
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "topics": [
+      {
+        "analogy": "A restaurant inspector follows one meal from ingredients to the diner and asks where each safety check happens.",
+        "explain": "Synthesis means connecting the pieces into one explanation. Start with one question from a named learner. Describe how the system selects permitted material, produces a supported answer and handles missing evidence. For each component name its input, output and one failure. Then identify which measurement would reveal the failure before more users are affected."
+      },
+      {
+        "analogy": "A car can be efficient, comfortable and quick but still fail inspection because the brakes fail. Some checks must pass independently.",
+        "explain": "A release gate is a condition that must pass before wider use. Separate hard requirements from preferences. Compute each result with a stated sample size and unit. A high quality score cannot offset a disclosure of private material. An untested requirement is an unknown. Ask what new test would supply the missing evidence before recommending a pilot."
+      },
+      {
+        "analogy": "A ship captain names who watches each instrument, what triggers a turn back and which harbor is safe to return to.",
+        "explain": "Ownership means somebody can act on a warning. Name the person or role monitoring the first release group. Agree when to stop, which version can take over and how it will read changes made during the trial. Rehearse that switch. A good closing recommendation states the remaining risk, the next measurement and the decision it could change."
+      }
+    ],
+    "layout": "chain",
+    "nodes": [
+      "Test set",
+      "Staged tutor",
+      "Scorecard",
+      "Release gate"
+    ],
+    "arrows": [
+      "exercises",
+      "results",
+      "informs"
+    ],
+    "icons": "cssi"
+  }
+]

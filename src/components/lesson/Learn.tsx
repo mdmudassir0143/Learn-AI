@@ -6,7 +6,10 @@ import { Playground } from "./Playground";
 import { ModelDemo } from "./ModelDemos";
 import { Quiz } from "../Quiz";
 
-export function Learn({ lesson, p, toTopic }: { lesson: Lesson; p: Progress; toTopic: (i: number) => void }) {
+import { IllustratedTopic, type AIGuide } from "./IllustratedTopic";
+export type { AIGuide } from "./IllustratedTopic";
+
+export function Learn({ lesson, guide, p, toTopic }: { guide:AIGuide; lesson: Lesson; p: Progress; toTopic: (i: number) => void }) {
   const count = lesson.topics.length, at = Math.min(p.topic, count), topic = lesson.topics[at];
   const known = (i: number) => p.answers["t" + i] === lesson.topics[i].q.right;
   return (
@@ -19,25 +22,20 @@ export function Learn({ lesson, p, toTopic }: { lesson: Lesson; p: Progress; toT
       </nav>
       <div className="body col wide">
         {topic
-          ? <TopicView demo={lesson.n === 50 ? at : undefined} key={at} t={topic} place={`Topic ${at + 1} of ${count}`} picked={p.answers["t" + at]} pick={(i) => saveLesson(lesson.n, { answers: { ...p.answers, ["t" + at]: i } })} />
+          ? <TopicView guide={guide} topics={lesson.topics} at={at} demo={lesson.n === 50 ? at : undefined} key={at} t={topic} place={`Topic ${at + 1} of ${count}`} picked={p.answers["t" + at]} pick={(i) => saveLesson(lesson.n, { answers: { ...p.answers, ["t" + at]: i } })} />
           : <Recap lesson={lesson} p={p} />}
       </div>
     </div>
   );
 }
 
-function TopicView({ demo, t, place, picked, pick }: { demo?: number; t: Topic; place: string; picked: number | undefined; pick: (i: number) => void }) {
+function TopicView({ guide, topics, at, demo, t, place, picked, pick }: { guide:AIGuide; topics:Topic[]; at:number; demo?: number; t: Topic; place: string; picked: number | undefined; pick: (i: number) => void }) {
   return (
     <>
+      <IllustratedTopic guide={guide} topics={topics} at={at} place={place}>
+        <Walk code={t.example} walk={t.walk} />
+      </IllustratedTopic>
       {demo !== undefined && <ModelDemo at={demo} />}
-      <div className="topicGrid">
-        <section className="col">
-          <p className="eyebrow">{demo !== undefined ? "In Python" : place}</p>
-          <h2>{t.head}</h2>
-          {t.concept.map(c => <p key={c} className="read">{c}</p>)}
-        </section>
-        <section className="col example"><h3>Step through the example</h3><Walk code={t.example} walk={t.walk} /></section>
-      </div>
       <div className="resources">
       <details className="expand">
         <summary>Examples, common mistakes & reading</summary>

@@ -13,7 +13,7 @@ import { LabView } from "./LabView";
 import { Workshop } from "./Playground";
 import { FieldNotes } from "./FieldNotes";
 import { Code } from "./Code";
-import { Learn } from "./Learn";
+import { Learn, type AIGuide } from "./Learn";
 
 const LOOK = [
   ["Read and answer", "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"],
@@ -23,7 +23,7 @@ const LOOK = [
   ["Explain it", "M5 21V4q3-2 8 0t7 0v10q-3 2-7 0t-8 0"]
 ];
 
-export function LessonView({ lesson }: { lesson: Lesson }) {
+export function LessonView({ lesson, guide }: { lesson: Lesson; guide:AIGuide }) {
   const { progress, finished, previews, isWritten, named } = useLearn();
   const p = progress[lesson.n] ?? EMPTY, n = lesson.n, step = p.step, week = weekOf(n), first = week.lessons[0].n;
   const slot = useContext(StepSlot);
@@ -58,7 +58,7 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
         <div className="growth" role="status"><div className="bar"><span style={{width:`${100 * activities / (pages+4)}%`}} /></div>{activities} of {pages + 4} activities</div>
       </Meadow>
       <section className="panel" aria-label={STEPS[step]}>
-        {step === 0 && <Learn lesson={lesson} p={p} toTopic={(topic) => go({ topic })} />}
+        {step === 0 && <Learn guide={guide} lesson={lesson} p={p} toTopic={(topic) => go({ topic })} />}
         {step === 1 && <>
           <Code lesson={lesson} p={p} />
           {lesson.workshop && <section className="card col">

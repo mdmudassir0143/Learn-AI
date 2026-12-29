@@ -1,0 +1,14 @@
+.buttons {display:flex;gap:6px;margin:14px 0 12px;padding:4px;background:var(--ground);border-radius:30px}
+.buttons button {flex:1;min-height:40px;border:0;border-radius:30px;background:transparent;font-weight:650;color:var(--blue);font-size:15px}
+.buttons button:hover {background:var(--pick)}
+.buttons [aria-pressed=true],.buttons [aria-pressed=true]:hover {background:var(--blue);color:white}
+.snippet {display:grid;gap:8px;background:var(--paper);padding:14px;border-radius:12px;margin-bottom:6px}
+.snippet code,.result code {font-family:var(--mono);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.result[data-error=true] {background:#fff2df;color:#643d20}
+.result[data-error=true] strong {color:#713d18}
+.code :global(.walk)>div {width:auto}
+.code :global(.walk) p {white-space:pre-wrap;overflow-wrap:anywhere}
+.code :global(.walk-text) {min-height:0}
+@container (max-width:380px){
+  .snippet code {font-size:13px}
+}

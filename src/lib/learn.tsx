@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
-import { WEEKS, weekOf, withProduct } from "./course";
+import { TOTAL, WEEKS, weekOf, withProduct } from "./course";
 import { keyOf, splitKey } from "./records";
 import type { CertStatus } from "./certs";
 import { EMPTY, nextLesson, type Summary } from "./rules";
@@ -29,6 +29,10 @@ export function useLearn() {
     let product = "";
     for (const [key, { v }] of Object.entries(data.recs)) {
       const [table, id] = splitKey(key);
+      if (table === "lesson_progress" && +id > TOTAL) continue;
+      if (table === "week_reviews" && +id > WEEKS.length) continue;
+      if (table === "project_evidence" && id.startsWith("sd-")) continue;
+      if (table === "practice_answers" && String(v.question).startsWith("sd-")) continue;
       if (table === "lesson_progress") progress[+id] = { ...EMPTY, ...v };
       else if (table === "week_reviews") reviews[+id] = { ...NO_REVIEW, ...v };
       else if (table === "project_evidence") evidence[id] = { done: false, link: "", ...v };

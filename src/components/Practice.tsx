@@ -14,6 +14,13 @@ const days = (n: number) => n === 1 ? "tomorrow" : `in ${n} days`;
 
 export function Practice() {
   const L = useLearn();
+  return <PracticeView L={L} />;
+}
+
+export function PracticeView({L, base="", prefix=""}: {
+  L:Pick<ReturnType<typeof useLearn>, "written" | "progress" | "answers" | "evidence">;
+  base?:string; prefix?:string
+}) {
   const queue = practiceQueue(L.written, L.progress, L.answers), due = queue.filter((i) => i.due);
   const levels = skillLevels(L.written, L.progress, L.answers, L.evidence);
   const [size, setSize] = useState(4), [skill, setSkill] = useState("");
@@ -28,7 +35,7 @@ export function Practice() {
     if (!round || !item || picked !== undefined) return;
     const picks = [...round.picks]; picks[at] = i;
     setRound({ ...round, picks });
-    savePractice({ question: item.id, correct: i === item.q.right, answered_at: new Date().toISOString() });
+    savePractice({ question: prefix + item.id, correct: i === item.q.right, answered_at: new Date().toISOString() });
   };
 
   // Keys 1 to 4 answer the question on screen, unless the learner is typing somewhere.
@@ -54,7 +61,7 @@ export function Practice() {
   );
 
   function empty() {
-    return <section className={s.panel}><p>Practice opens when you finish your first lesson.</p><div className={s.actions}><Link className="btn go" href="/">Back to your path</Link></div></section>;
+    return <section className={s.panel}><p>Practice opens when you finish your first lesson.</p><div className={s.actions}><Link className="btn go" href={base || "/"}>Back to your path</Link></div></section>;
   }
 
   function start() {
@@ -112,10 +119,10 @@ export function Practice() {
         </div>
         <div className={s.meta}>
           <p><strong>Question {at + 1} of {r.items.length}</strong><span className={s.chip}>{it.skill}</span></p>
-          <Link href={`/lesson/${it.lesson}`}>From lesson {it.lesson}</Link>
+          <Link href={`${base}/lesson/${it.lesson}`}>From lesson {it.lesson}</Link>
         </div>
         <Quiz key={it.id} q={it.q} picked={picked} pick={pick} once />
-        {wrong && <p className={s.reread}><Link href={`/lesson/${it.lesson}`}>Reread lesson {it.lesson}</Link> to go over it again.</p>}
+        {wrong && <p className={s.reread}><Link href={`${base}/lesson/${it.lesson}`}>Reread lesson {it.lesson}</Link> to go over it again.</p>}
         <div className={s.actions}>
           <span className={s.soft}>{picked === undefined ? `Tip: press 1 to ${it.q.options.length} to answer.` : ""}</span>
           <button className="btn go" disabled={picked === undefined} onClick={() => setAt(at + 1)}>{last ? "See results" : "Next question"}</button>
@@ -154,7 +161,7 @@ export function Practice() {
           {missed.length ? <button className="btn go" onClick={() => begin(missed)}>Redo the {missed.length === 1 ? "one" : missed.length} I missed</button>
             : due.length ? <button className="btn go" onClick={() => begin(due.slice(0, size))}>Keep going, {due.length} waiting</button> : null}
           <button className="btn" onClick={() => setRound(null)}>Done</button>
-          <Link className="btn" href="/">Back to your path</Link>
+          <Link className="btn" href={base || "/"}>Back to your path</Link>
         </div>
       </section>
     );
@@ -182,9 +189,9 @@ export function Practice() {
               <div className="col">
                 <p>Use 20 minutes of a review block. Rebuild one task from this skill with a changed input, without hints or AI. For a design task, defend a new constraint. Record a test, commit or concrete result.</p>
                 <label>Evidence for {l.name}
-                  <input className="field" maxLength={2000} value={record?.link ?? ""} onChange={e=>saveEvidence(l.rebuild,{link:e.target.value,done:false})}/>
+                  <input className="field" maxLength={2000} value={record?.link ?? ""} onChange={e=>saveEvidence(prefix + l.rebuild,{link:e.target.value,done:false})}/>
                 </label>
-                <label className="tick"><input type="checkbox" disabled={!record?.link.trim()} checked={!!record?.done} onChange={e=>saveEvidence(l.rebuild,{done:e.target.checked})}/>I checked this work independently.</label>
+                <label className="tick"><input type="checkbox" disabled={!record?.link.trim()} checked={!!record?.done} onChange={e=>saveEvidence(prefix + l.rebuild,{done:e.target.checked})}/>I checked this work independently.</label>
               </div>
             </details>}</div>
           );

@@ -1,0 +1,4010 @@
+[
+  {
+    "n": 1,
+    "title": "Design a promise for progress sync",
+    "path": [
+      "Laptop",
+      "Progress API",
+      "Phone"
+    ],
+    "topics": [
+      {
+        "name": "Requirements",
+        "text": "A learner finishes lesson 50 on a laptop. Their offline phone still shows 49. Before drawing services, ask which actions must work offline and what a user considers lost work. An offline screen can be stale without the server losing data.",
+        "example": "The laptop completes lesson 50 at 09:00. The disconnected phone still shows lesson 49 at 09:05.",
+        "q": {
+          "ask": "What would settle whether this is a bug?",
+          "options": [
+            "A freshness target after reconnect",
+            "The number of database replicas"
+          ],
+          "right": 0,
+          "why": "If the target is ten seconds after reconnect, reading 49 at second two is acceptable. Reading it at second eleven needs investigation."
+        }
+      },
+      {
+        "name": "Invariants",
+        "text": "An invariant is a statement that must hold through every allowed change. In one enrollment, completed lessons stay complete. A bookmark can move backward when someone rereads a topic. Give each field its own rules.",
+        "example": "At 09:10 the phone reconnects and sends its old bookmark. The server accepts the bookmark without undoing completion.",
+        "q": {
+          "ask": "A phone submits an older incomplete flag. What survives?",
+          "options": [
+            "The existing completion",
+            "The most recent arrival"
+          ],
+          "right": 0,
+          "why": "Completion behaves like set membership. Replaying a stale page must never erase the fact that a lesson was finished."
+        }
+      },
+      {
+        "name": "Freshness",
+        "text": "Start a measurement when the device reconnects and stop when the correct lesson is visible. Include waiting for the next poll, the network, the read and rendering. A healthy API alone cannot prove this promise.",
+        "example": "At 09:10:08 the phone shows lesson 50 as done. Eight seconds fits the ten-second target.",
+        "q": {
+          "ask": "Polling every 10 seconds plus a 2-second fetch can take how long in the worst case?",
+          "options": [
+            "Nearly 12 seconds",
+            "At most 10 seconds"
+          ],
+          "right": 0,
+          "why": "A change just after a poll waits almost the whole interval. If fetching takes at most two seconds, reserve at least that much of the budget."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "visible_in.py",
+      "runLabel": "Run checks",
+      "title": "Repair visible_in()",
+      "text": "Return the total seconds from reconnect to a usable screen. The stages run in sequence. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def visible_in(wait, fetch, render):\n    return max(wait, fetch, render)\n",
+      "answer": "def visible_in(wait, fetch, render):\n    return wait + fetch + render\n",
+      "mode": "script",
+      "hints": [
+        "Draw the three non-overlapping intervals on one line.",
+        "Trace visible_in(8,2,1) by hand. Its result should be 11.",
+        "Completion behaves like set membership. Replaying a stale page must never erase the fact that a lesson was finished."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "visible_in(8,2,1) == 11",
+              "say": "Expected visible_in(8,2,1) to return 11. Draw the three non-overlapping intervals on one line."
+            },
+            {
+              "test": "visible_in(0,2,0) == 2",
+              "say": "Expected visible_in(0,2,0) to return 2. Draw the three non-overlapping intervals on one line."
+            },
+            {
+              "test": "visible_in(3,4,2) == 9",
+              "say": "Expected visible_in(3,4,2) to return 9. Draw the three non-overlapping intervals on one line."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which measurement represents the learner’s experience?",
+        "options": [
+          "Reconnect to visible progress",
+          "Time spent executing SQL"
+        ],
+        "right": 0,
+        "why": "A fast query can still follow a long wait for the client to poll."
+      },
+      {
+        "ask": "What allows intentional resets without old devices restoring completions?",
+        "options": [
+          "A new enrollment generation",
+          "Sorting writes by arrival"
+        ],
+        "right": 0,
+        "why": "The server must reject a change from an obsolete generation even when it arrives last."
+      }
+    ],
+    "project": "Draft a sync contract. Specify offline behavior, one permanent fact and a ten-second target for connected devices.",
+    "twist": "The phone can reread earlier lessons while offline. Product now wants a reset button.",
+    "example": "Keep a durable set of completions per enrollment generation and a separate resume location. A confirmed reset starts a new generation. Reject stale writes for older generations and show the learner what can be recovered.",
+    "explain": "Why would a single latest lesson number lose information?"
+  },
+  {
+    "n": 2,
+    "title": "Merge changes from two devices",
+    "path": [
+      "Local edit",
+      "Merge policy",
+      "Saved state"
+    ],
+    "topics": [
+      {
+        "name": "Field ownership",
+        "text": "A laptop saves a note while the phone checks off a lesson. Replacing either whole document erases independent work. Send the fields that changed, then combine fields according to their meaning.",
+        "example": "Start with an incomplete lesson and the note “revisit indexes”.",
+        "q": {
+          "ask": "What should a completion-only request contain?",
+          "options": [
+            "The completion change and its identity",
+            "A blank note copied from a stale screen"
+          ],
+          "right": 0,
+          "why": "Omitting the note preserves it. Sending an empty string might mean an intentional deletion."
+        }
+      },
+      {
+        "name": "Merge rules",
+        "text": "For completion flags use logical OR within a single enrollment. False combined with true yields true in both orders. This operation is commutative, associative and idempotent. Arrival order and replay do not affect the result.",
+        "example": "The laptop finishes. The phone changes only the note to “review joins”.",
+        "q": {
+          "ask": "What does merging the same completed flag twice produce?",
+          "options": [
+            "One completed lesson",
+            "Two completions"
+          ],
+          "right": 0,
+          "why": "A boolean is safe to merge this way. Incrementing a counter on every received message would behave differently."
+        }
+      },
+      {
+        "name": "Conflicts",
+        "text": "Both devices edit the same note from revision 7. After the first saves revision 8, the second change no longer describes the current base. Preserve its draft and offer a comparison instead of overwriting silently.",
+        "example": "The merged record is complete with the new note. Reverse the requests and compare the final state.",
+        "q": {
+          "ask": "What identifies a stale edit?",
+          "options": [
+            "The revision the editor started from",
+            "Which draft is longer"
+          ],
+          "right": 0,
+          "why": "Two edits of equal length can conflict. A server-issued revision records which version the editor actually saw."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "merge.py",
+      "runLabel": "Run checks",
+      "title": "Repair merge()",
+      "text": "Return a pair of completion and note. Completion cannot regress. None means no note change and an empty string clears it. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def merge(done, incoming, old_note, patch):\n    return (incoming, patch or old_note)\n",
+      "answer": "def merge(done, incoming, old_note, patch):\n    return (done or incoming, old_note if patch is None else patch)\n",
+      "mode": "script",
+      "hints": [
+        "Distinguish an absent value with is None.",
+        "Trace merge(True,False,'abc',None) by hand. Its result should be (True,'abc').",
+        "A boolean is safe to merge this way. Incrementing a counter on every received message would behave differently."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "merge(True,False,'abc',None) == (True,'abc')",
+              "say": "Expected merge(True,False,'abc',None) to return (True,'abc'). Distinguish an absent value with is None."
+            },
+            {
+              "test": "merge(False,True,'abc','') == (True,'')",
+              "say": "Expected merge(False,True,'abc','') to return (True,''). Distinguish an absent value with is None."
+            },
+            {
+              "test": "merge(False,False,'a','b') == (False,'b')",
+              "say": "Expected merge(False,False,'a','b') to return (False,'b'). Distinguish an absent value with is None."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which update is naturally idempotent?",
+        "options": [
+          "Add lesson 8 to a set",
+          "Increment the count by one"
+        ],
+        "right": 0,
+        "why": "Adding an existing member leaves a set unchanged."
+      },
+      {
+        "ask": "What should happen when two edits share an old base revision?",
+        "options": [
+          "Retain the losing draft for resolution",
+          "Trust the longer text"
+        ],
+        "right": 0,
+        "why": "An older base can hide a concurrent edit regardless of length."
+      }
+    ],
+    "project": "Write a table of merge rules for completion, resume position and notes. Trace both possible arrival orders.",
+    "twist": "The same note was edited twice offline. One update deletes the note.",
+    "example": "Use OR for completion, an explicit policy for the resume position and a base revision for notes. Keep a deletion as an explicit versioned change. Let the learner reconcile conflicting drafts.",
+    "explain": "Which merge rules are safe when replayed and which require user intent?"
+  },
+  {
+    "n": 3,
+    "title": "Trace a write from tap to confirmation",
+    "path": [
+      "Device outbox",
+      "Server commit",
+      "Refresh"
+    ],
+    "topics": [
+      {
+        "name": "Local durability",
+        "text": "A user taps Finish in a tunnel. A local outbox is a persistent list of operations waiting to be sent. Save the pending operation and local change together before showing a device-saved indicator.",
+        "example": "Operation A goes into persistent storage. A second edit creates B before A finishes.",
+        "q": {
+          "ask": "When can a tab close without losing the queued edit?",
+          "options": [
+            "After the local transaction commits",
+            "After updating React state"
+          ],
+          "right": 0,
+          "why": "In-memory state disappears on reload. Browser storage can still be cleared, so distinguish local from account saves."
+        }
+      },
+      {
+        "name": "Acknowledgments",
+        "text": "When online, send the operation with a stable ID. The service commits the change before acknowledging it. A lost acknowledgment leaves the client uncertain even if the write is durable.",
+        "example": "The server commits A. A reply arrives while B is pending.",
+        "q": {
+          "ask": "When should the client remove its outbox entry?",
+          "options": [
+            "After confirming that exact operation",
+            "As soon as the request leaves"
+          ],
+          "right": 0,
+          "why": "Keep operation B when an acknowledgment arrives for A. A slow response must never clear newer local work."
+        }
+      },
+      {
+        "name": "Refresh",
+        "text": "A second device pulls updates since its last cursor. Advance the cursor only after applying a complete batch. Replaying a page is safer than losing it when the process stops halfway through.",
+        "example": "The client removes A and keeps B. On restart only B still needs delivery.",
+        "q": {
+          "ask": "What if applying page two fails?",
+          "options": [
+            "Keep the cursor at the end of page one",
+            "Advance to the newest server position"
+          ],
+          "right": 0,
+          "why": "A cursor is a receipt for applied work. Stable event IDs let the client safely repeat a partially applied page."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "pending.py",
+      "runLabel": "Run checks",
+      "title": "Repair pending()",
+      "text": "Return pending operation IDs in original order after removing acknowledged IDs. Ignore unrelated acknowledgments. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def pending(queue, acknowledged):\n    return queue[1:]\n",
+      "answer": "def pending(queue, acknowledged):\n    return [op for op in queue if op not in acknowledged]\n",
+      "mode": "script",
+      "hints": [
+        "Filter by identity instead of position.",
+        "Trace pending(['a','b'],['b']) by hand. Its result should be ['a'].",
+        "Keep operation B when an acknowledgment arrives for A. A slow response must never clear newer local work."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "pending(['a','b'],['b']) == ['a']",
+              "say": "Expected pending(['a','b'],['b']) to return ['a']. Filter by identity instead of position."
+            },
+            {
+              "test": "pending(['a'],['x']) == ['a']",
+              "say": "Expected pending(['a'],['x']) to return ['a']. Filter by identity instead of position."
+            },
+            {
+              "test": "pending(['a','b'],['a','b']) == []",
+              "say": "Expected pending(['a','b'],['a','b']) to return []. Filter by identity instead of position."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which failure creates an uncertain outcome?",
+        "options": [
+          "Response lost after commit",
+          "Rejected input before the write"
+        ],
+        "right": 0,
+        "why": "The client cannot infer whether a timed-out write took effect."
+      },
+      {
+        "ask": "What should survive a browser restart?",
+        "options": [
+          "Pending operations and their IDs",
+          "Only the last success message"
+        ],
+        "right": 0,
+        "why": "The next session needs enough information to resume and deduplicate delivery."
+      }
+    ],
+    "project": "Trace the states of a completion before sending, after commit and after a phone refresh. Label each durable copy.",
+    "twist": "An acknowledgment for an earlier draft arrives after the learner has edited the note again.",
+    "example": "Track a local sequence per edit. Acknowledging sequence 5 removes only that operation. Keep sequence 6 pending and merge incoming changes without overwriting its draft. Test a reload between the two acknowledgments.",
+    "explain": "What can a green saved indicator honestly promise at each stage?"
+  },
+  {
+    "n": 4,
+    "title": "Specify an API that can evolve",
+    "path": [
+      "Client",
+      "HTTP contract",
+      "Resource"
+    ],
+    "topics": [
+      {
+        "name": "Resources",
+        "text": "Choose a stable resource address such as PUT /courses/design/lessons/7/completion. The authenticated session supplies the learner identity. Repeating this operation should leave the same completion state.",
+        "example": "A reader fetches note 3 with ETag v7. A second device saves v8.",
+        "q": {
+          "ask": "What belongs in a cross-course resource key?",
+          "options": [
+            "Course and lesson under the learner",
+            "Lesson number alone"
+          ],
+          "right": 0,
+          "why": "Lesson 7 exists in both courses. The same number must address different records."
+        }
+      },
+      {
+        "name": "Responses",
+        "text": "A synchronous save can return 200 with a representation or 204 without a body. A 202 says work was accepted for later processing. A client that needs confirmation needs an operation status or another way to observe completion.",
+        "example": "The first editor submits its change with If-Match v7.",
+        "q": {
+          "ask": "Which response means processing may still be pending?",
+          "options": [
+            "202 Accepted",
+            "204 No Content after commit"
+          ],
+          "right": 0,
+          "why": "The status is part of the contract. Show a pending state until asynchronous processing confirms durability."
+        }
+      },
+      {
+        "name": "Preconditions",
+        "text": "Give a note an ETag representing its revision. A client sends that tag in If-Match. The server compares and writes atomically. A failed precondition returns 412 so the editor can fetch the new version.",
+        "example": "The server returns 412. The local draft remains available for comparison with v8.",
+        "q": {
+          "ask": "What should follow a stale If-Match?",
+          "options": [
+            "Fetch the current note and reconcile",
+            "Resubmit unconditionally"
+          ],
+          "right": 0,
+          "why": "Removing a precondition on retry can erase a concurrent change. Preserve the local draft during comparison."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "status.py",
+      "runLabel": "Run checks",
+      "title": "Repair status()",
+      "text": "Return 400 for malformed input, otherwise 412 for a failed precondition and 204 on successful save. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def status(valid, matches):\n    return 204 if valid else 400\n",
+      "answer": "def status(valid, matches):\n    return 400 if not valid else 204 if matches else 412\n",
+      "mode": "script",
+      "hints": [
+        "Validate before considering the precondition.",
+        "Trace status(False,False) by hand. Its result should be 400.",
+        "The status is part of the contract. Show a pending state until asynchronous processing confirms durability."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "status(False,False) == 400",
+              "say": "Expected status(False,False) to return 400. Validate before considering the precondition."
+            },
+            {
+              "test": "status(True,False) == 412",
+              "say": "Expected status(True,False) to return 412. Validate before considering the precondition."
+            },
+            {
+              "test": "status(True,True) == 204",
+              "say": "Expected status(True,True) to return 204. Validate before considering the precondition."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What should a successful 204 response contain?",
+        "options": [
+          "No response body",
+          "The updated note as JSON"
+        ],
+        "right": 0,
+        "why": "Choose 200 when the client needs a representation."
+      },
+      {
+        "ask": "Which action prevents two valid-looking writes from winning together?",
+        "options": [
+          "Atomic compare and update",
+          "Read then update unconditionally"
+        ],
+        "right": 0,
+        "why": "Another writer may commit between a separate read and write."
+      }
+    ],
+    "project": "Write one request and three example responses for saving notes. Include the version and recovery action.",
+    "twist": "A mobile client loses connectivity after the save and replays the original revision.",
+    "example": "Keep a stable operation ID alongside the version. For an identical replay return the recorded outcome. Reject reuse with a different payload and require reconciliation for a genuinely stale edit.",
+    "explain": "How do operation identity and resource identity solve different problems?"
+  },
+  {
+    "n": 5,
+    "title": "Separate policy from storage",
+    "path": [
+      "HTTP adapter",
+      "Domain rule",
+      "Repository"
+    ],
+    "topics": [
+      {
+        "name": "Boundaries",
+        "text": "A handler decodes JSON and checks required fields. A domain function decides whether the transition is legal. A repository stores the result. Keeping transport details at the edge lets a background importer reuse the same rule.",
+        "example": "The adapter rejects a request missing a lesson number before any database call.",
+        "q": {
+          "ask": "Where should a rule against undoing completion live?",
+          "options": [
+            "In the shared domain operation",
+            "Only inside the web form"
+          ],
+          "right": 0,
+          "why": "An importer bypasses the form. Both entry points must enforce the same transition."
+        }
+      },
+      {
+        "name": "Interfaces",
+        "text": "Define the smallest storage interface the use case needs. A method like save_if_version(key, expected, value) expresses a guarantee. A generic get followed by set cannot guarantee atomicity by itself.",
+        "example": "For a valid command the policy requires revision 12 and passes it to the storage adapter.",
+        "q": {
+          "ask": "What makes a repository contract useful?",
+          "options": [
+            "It states the outcome on conflict",
+            "It exposes every database feature"
+          ],
+          "right": 0,
+          "why": "A narrow interface reduces coupling and makes conflict behavior explicit in both test and production adapters."
+        }
+      },
+      {
+        "name": "Test doubles",
+        "text": "Pass storage into the operation as a dependency. A fake can record calls and simulate a conflict. Run the same contract against the real adapter too, since a dictionary does not reproduce database isolation.",
+        "example": "The conditional save reports a conflict. The web caller returns 412 and the importer records a skipped row.",
+        "q": {
+          "ask": "What can a fake reliably demonstrate?",
+          "options": [
+            "The handler responds correctly to a conflict",
+            "The real database prevents every race"
+          ],
+          "right": 0,
+          "why": "Adapter tests must cover actual transactional behavior. Unit tests isolate decision logic."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "decide.py",
+      "runLabel": "Run checks",
+      "title": "Repair decide()",
+      "text": "Return 'invalid', 'conflict' or 'write' without touching storage. Invalid input takes priority. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def decide(valid, current, expected):\n    return 'write' if valid else 'invalid'\n",
+      "answer": "def decide(valid, current, expected):\n    return 'invalid' if not valid else 'write' if current == expected else 'conflict'\n",
+      "mode": "script",
+      "hints": [
+        "Handle each rejection before the happy path.",
+        "Trace decide(True,8,7) by hand. Its result should be 'conflict'.",
+        "A narrow interface reduces coupling and makes conflict behavior explicit in both test and production adapters."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "decide(True,8,7) == 'conflict'",
+              "say": "Expected decide(True,8,7) to return 'conflict'. Handle each rejection before the happy path."
+            },
+            {
+              "test": "decide(True,7,7) == 'write'",
+              "say": "Expected decide(True,7,7) to return 'write'. Handle each rejection before the happy path."
+            },
+            {
+              "test": "decide(False,8,7) == 'invalid'",
+              "say": "Expected decide(False,8,7) to return 'invalid'. Handle each rejection before the happy path."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which dependency belongs in the HTTP adapter?",
+        "options": [
+          "HTTP status mapping",
+          "The permanent completion invariant"
+        ],
+        "right": 0,
+        "why": "A domain decision should be meaningful to a non-HTTP caller."
+      },
+      {
+        "ask": "What should a contract test exercise?",
+        "options": [
+          "Identical conflict behavior across adapters",
+          "Identical private variable names"
+        ],
+        "right": 0,
+        "why": "Clients rely on observable behavior."
+      }
+    ],
+    "project": "Sketch three functions for translating a request, applying a rule and persisting it. Define their inputs and failure outputs.",
+    "twist": "A batch importer must use the same rule, but has no HTTP request.",
+    "example": "Accept a command object in the domain layer. Return a typed outcome. Map it to an HTTP status in one adapter and a row-level report in another. Inject an atomic save operation.",
+    "explain": "Which abstraction would you remove if there were only one storage adapter?"
+  },
+  {
+    "n": 6,
+    "title": "Add bookmarks without breaking old clients",
+    "path": [
+      "Old client",
+      "Patch adapter",
+      "New schema"
+    ],
+    "topics": [
+      {
+        "name": "Compatibility",
+        "text": "A new app adds bookmarks while older devices still save progress. Define an additive field with a safe default for reads. During updates, an omitted field must leave stored bookmarks untouched.",
+        "example": "A new phone adds bookmarks [4, 9]. The laptop still runs an older release.",
+        "q": {
+          "ask": "An old client sends only progress. What happens to bookmarks?",
+          "options": [
+            "Preserve them",
+            "Reset them to the default"
+          ],
+          "right": 0,
+          "why": "Defaults help create new rows. Applying them to missing update fields destroys existing data."
+        }
+      },
+      {
+        "name": "Validation",
+        "text": "Treat absent, null and empty as separate inputs. Decide whether an empty list clears all bookmarks. Validate element types and bounds before a write and report the offending field so a client can recover.",
+        "example": "The laptop sends only its current page. The adapter updates precisely that field.",
+        "q": {
+          "ask": "What is an unambiguous clear request under this contract?",
+          "options": [
+            "An explicit empty list",
+            "Omitting the field"
+          ],
+          "right": 0,
+          "why": "A clear must be distinguishable from a client that never learned about bookmarks."
+        }
+      },
+      {
+        "name": "Rollout",
+        "text": "Expand the schema first. Deploy readers that tolerate old and new rows, then enable writers gradually. Track validation errors by client version. Remove obsolete formats only after old writers disappear.",
+        "example": "Both bookmarks remain until the phone sends an explicit empty list.",
+        "q": {
+          "ask": "What lets you turn the feature off safely?",
+          "options": [
+            "Retain a compatible reader",
+            "Drop the field immediately"
+          ],
+          "right": 0,
+          "why": "A rollback can stop new writes while preserving data already created by early users."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "bookmarks.py",
+      "runLabel": "Run checks",
+      "title": "Repair bookmarks()",
+      "text": "Return the supplied bookmark list when the key exists, including an empty list. Otherwise preserve the original list. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def bookmarks(old, patch):\n    return patch.get('bookmarks') or old\n",
+      "answer": "def bookmarks(old, patch):\n    return patch.get('bookmarks', old)\n",
+      "mode": "script",
+      "hints": [
+        "The default argument to get applies only to a missing key.",
+        "Trace bookmarks([2],{}) by hand. Its result should be [2].",
+        "A clear must be distinguishable from a client that never learned about bookmarks."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "bookmarks([2],{}) == [2]",
+              "say": "Expected bookmarks([2],{}) to return [2]. The default argument to get applies only to a missing key."
+            },
+            {
+              "test": "bookmarks([2],{'bookmarks':[]}) == []",
+              "say": "Expected bookmarks([2],{'bookmarks':[]}) to return []. The default argument to get applies only to a missing key."
+            },
+            {
+              "test": "bookmarks([],{'bookmarks':[3]}) == [3]",
+              "say": "Expected bookmarks([],{'bookmarks':[3]}) to return [3]. The default argument to get applies only to a missing key."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which deployment comes first?",
+        "options": [
+          "A schema and reader that handle both formats",
+          "A writer requiring an unknown column"
+        ],
+        "right": 0,
+        "why": "The old system must coexist with new writes during rollout."
+      },
+      {
+        "ask": "What should a rollback preserve?",
+        "options": [
+          "Bookmarks created during the rollout",
+          "Only records predating the rollout"
+        ],
+        "right": 0,
+        "why": "Users can create durable data before a feature reaches everyone."
+      }
+    ],
+    "project": "Draft old and new payloads, a compatibility test matrix and a release order.",
+    "twist": "An old app sends a full record every time it saves its cursor.",
+    "example": "Interpret legacy writes with a version-specific allowlist of fields. Never treat legacy absence as deletion. Confirm a bookmark survives an old-client cursor update before enabling new writers.",
+    "explain": "When would a breaking API version become necessary?"
+  },
+  {
+    "n": 7,
+    "title": "Model the queries before the tables",
+    "path": [
+      "Lesson list",
+      "Index",
+      "Progress row"
+    ],
+    "topics": [
+      {
+        "name": "Access patterns",
+        "text": "List the reads before choosing a schema. The home page needs all completions for one learner and course. The lesson view needs one record. A progress table with one row per learner, course and lesson serves both.",
+        "example": "A query requests lesson 7 for learner U in course SD.",
+        "q": {
+          "ask": "What uniquely identifies one progress record?",
+          "options": [
+            "Learner, course and lesson",
+            "Learner and lesson"
+          ],
+          "right": 0,
+          "why": "Reusing lesson numbers across courses makes a two-column key ambiguous."
+        }
+      },
+      {
+        "name": "Indexes",
+        "text": "A B-tree ordered by learner, course, lesson groups one learner’s course together. Equality on the first two columns narrows the scan. A global query by completion date may need a different index.",
+        "example": "The index narrows first to U, then to SD, then to 7. A course list stops after the second key.",
+        "q": {
+          "ask": "Which query best matches this order?",
+          "options": [
+            "List one learner’s course lessons",
+            "Find all lessons completed yesterday"
+          ],
+          "right": 0,
+          "why": "A leading equality prefix bounds a contiguous range. Measure before maintaining another index on every write."
+        }
+      },
+      {
+        "name": "Plans",
+        "text": "A query plan describes how the database finds rows. Compare estimated rows with actual rows on representative data. A sequential scan may be faster for a tiny table or a query returning most rows.",
+        "example": "A report across all learners has no such prefix. Compare a different index against a scan.",
+        "q": {
+          "ask": "Is a table scan always evidence of a poor plan?",
+          "options": [
+            "No, check selectivity and cost",
+            "Yes, force the index"
+          ],
+          "right": 0,
+          "why": "Reading most pages through an index can cost more than reading the table once."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "key.py",
+      "runLabel": "Run checks",
+      "title": "Repair key()",
+      "text": "Return a tuple identifying a progress row. Different courses may share a lesson number. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def key(user, course, lesson):\n    return (user, lesson)\n",
+      "answer": "def key(user, course, lesson):\n    return (user, course, lesson)\n",
+      "mode": "script",
+      "hints": [
+        "Keep the equality prefix before the lesson.",
+        "Trace key('u','ai',1) by hand. Its result should be ('u','ai',1).",
+        "A leading equality prefix bounds a contiguous range. Measure before maintaining another index on every write."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "key('u','ai',1) == ('u','ai',1)",
+              "say": "Expected key('u','ai',1) to return ('u','ai',1). Keep the equality prefix before the lesson."
+            },
+            {
+              "test": "key('u','sd',1) == ('u','sd',1)",
+              "say": "Expected key('u','sd',1) to return ('u','sd',1). Keep the equality prefix before the lesson."
+            },
+            {
+              "test": "key('v','sd',2) == ('v','sd',2)",
+              "say": "Expected key('v','sd',2) to return ('v','sd',2). Keep the equality prefix before the lesson."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which database rule prevents duplicate progress rows?",
+        "options": [
+          "Composite primary key",
+          "A sorted display list"
+        ],
+        "right": 0,
+        "why": "Uniqueness belongs at the shared write boundary."
+      },
+      {
+        "ask": "A query returns 95% of rows. What should you compare?",
+        "options": [
+          "Actual scan and index costs",
+          "Only the index name"
+        ],
+        "right": 0,
+        "why": "A full scan can avoid many scattered reads."
+      }
+    ],
+    "project": "Write a CREATE TABLE sketch and two SELECT queries. Underline the index prefix used by each.",
+    "twist": "Support wants a report of recent completions across every learner.",
+    "example": "Keep the primary key. Compare a separate completed_at index with a scan using real row counts. For an occasional large report, schedule it away from user traffic.",
+    "explain": "What extra work does each index impose on writes?"
+  },
+  {
+    "n": 8,
+    "title": "Reproduce a lost update",
+    "path": [
+      "Writer A",
+      "Version check",
+      "Writer B"
+    ],
+    "topics": [
+      {
+        "name": "Interleaving",
+        "text": "Two clients read revision 7 and compute different edits. A writes first. B writes without a condition and erases A. Each statement succeeded, yet one edit vanished. Draw a timeline with both reads before either write.",
+        "example": "Both windows read the same note revision 7. Window A edits the first sentence.",
+        "q": {
+          "ask": "Why can both writes report success?",
+          "options": [
+            "Neither checked the original revision",
+            "The network delivered them in order"
+          ],
+          "right": 0,
+          "why": "Serial arrival alone cannot reveal the assumption each writer made when it read."
+        }
+      },
+      {
+        "name": "Optimistic locking",
+        "text": "Use UPDATE notes SET body = ?, version = version + 1 WHERE id = ? AND version = ?. Inspect the affected row count. A zero count can mean a conflict or a missing record. Resolve it in context.",
+        "example": "Window A updates one row and increments to 8. B still submits revision 7.",
+        "q": {
+          "ask": "How many updates from the same starting revision should win for one existing row?",
+          "options": [
+            "One",
+            "Both"
+          ],
+          "right": 0,
+          "why": "After the first increment, the old predicate no longer matches."
+        }
+      },
+      {
+        "name": "Contention",
+        "text": "Optimistic retries work well when overlap is rare. A heavily contested row can waste repeated computation. A short lock around a database-only change may be simpler. Never hold a lock while waiting for a human edit.",
+        "example": "B changes zero rows. Fetch revision 8 and keep the pending draft for review.",
+        "q": {
+          "ask": "What indicates a retry policy is struggling?",
+          "options": [
+            "A high conflict rate and rising tail latency",
+            "An increasing row ID"
+          ],
+          "right": 0,
+          "why": "Measure discarded work. A different data model can remove a shared counter entirely."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "apply.py",
+      "runLabel": "Run checks",
+      "title": "Repair apply()",
+      "text": "Return the next version and new value only on a match. Otherwise return the unchanged pair. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def apply(version, expected, old, new):\n    return (version+1, new)\n",
+      "answer": "def apply(version, expected, old, new):\n    return (version+1, new) if version == expected else (version, old)\n",
+      "mode": "script",
+      "hints": [
+        "On conflict preserve both fields.",
+        "Trace apply(7,7,'A','B') by hand. Its result should be (8,'B').",
+        "After the first increment, the old predicate no longer matches."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "apply(7,7,'A','B') == (8,'B')",
+              "say": "Expected apply(7,7,'A','B') to return (8,'B'). On conflict preserve both fields."
+            },
+            {
+              "test": "apply(8,7,'B','C') == (8,'B')",
+              "say": "Expected apply(8,7,'B','C') to return (8,'B'). On conflict preserve both fields."
+            },
+            {
+              "test": "apply(0,0,'','hi') == (1,'hi')",
+              "say": "Expected apply(0,0,'','hi') to return (1,'hi'). On conflict preserve both fields."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which predicate prevents a stale write?",
+        "options": [
+          "Row identity plus expected version",
+          "Row identity alone"
+        ],
+        "right": 0,
+        "why": "Identity locates the row while the version validates the read."
+      },
+      {
+        "ask": "A versioned update changes zero rows. What next?",
+        "options": [
+          "Distinguish missing data from stale state",
+          "Tell the user it succeeded"
+        ],
+        "right": 0,
+        "why": "No change was committed by this update."
+      }
+    ],
+    "project": "Construct a timeline for two writers starting at version 7. Show their affected row counts and final values.",
+    "twist": "The client retries a stale note every second with the same expected version.",
+    "example": "Stop automatic retries on a semantic conflict. Fetch the latest version, retain the local draft and ask for a merge. Test both commit orders and verify no silent replacement.",
+    "explain": "Why does a transaction around an unconditional write still allow a lost update?"
+  },
+  {
+    "n": 9,
+    "title": "Keep both drafts during conflicts",
+    "path": [
+      "Base note",
+      "Concurrent drafts",
+      "Resolution"
+    ],
+    "topics": [
+      {
+        "name": "Three versions",
+        "text": "A three-way merge compares the shared base, local draft and server draft. If the server still equals the base, only the local copy changed. If local still equals the base, adopt the remote change.",
+        "example": "The common note says “retry once”. The phone says “retry twice”. The laptop says “never retry”.",
+        "q": {
+          "ask": "Base A, local B, remote A. What survives?",
+          "options": [
+            "B",
+            "A"
+          ],
+          "right": 0,
+          "why": "The remote copy carries no new edit, so the local text wins safely."
+        }
+      },
+      {
+        "name": "Ambiguity",
+        "text": "When both drafts change the same line differently, a silent merge may alter meaning. Save both versions and show their difference. If both new texts are identical, no choice is needed.",
+        "example": "Both versions differ from the base and each other. Present both instructions side by side.",
+        "q": {
+          "ask": "Base A, local B, remote B. How many conflicts require a person?",
+          "options": [
+            "Zero",
+            "One"
+          ],
+          "right": 0,
+          "why": "Independent edits can converge on the same value. Check equality first."
+        }
+      },
+      {
+        "name": "Resolution",
+        "text": "A learner resolves a conflict against server revision 12. Submit the combined note with expected revision 12. Another device may have written revision 13 in the meantime.",
+        "example": "The user chooses “retry once with a delay”. Submit it against the latest server revision.",
+        "q": {
+          "ask": "What if the resolved draft is already stale?",
+          "options": [
+            "Keep the draft and reopen the comparison",
+            "Force overwrite"
+          ],
+          "right": 0,
+          "why": "Resolution is itself an edit. A fresh conditional write protects changes made during the comparison."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "resolve.py",
+      "runLabel": "Run checks",
+      "title": "Repair resolve()",
+      "text": "Return the merged string. Return None for two divergent edits. Equal drafts agree even if both changed. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def resolve(base, local, remote):\n    return remote\n",
+      "answer": "def resolve(base, local, remote):\n    return local if remote == base or local == remote else remote if local == base else None\n",
+      "mode": "script",
+      "hints": [
+        "Check agreement and each unchanged side separately.",
+        "Trace resolve('a','b','a') by hand. Its result should be 'b'.",
+        "Independent edits can converge on the same value. Check equality first."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "resolve('a','b','a') == 'b'",
+              "say": "Expected resolve('a','b','a') to return 'b'. Check agreement and each unchanged side separately."
+            },
+            {
+              "test": "resolve('a','a','c') == 'c'",
+              "say": "Expected resolve('a','a','c') to return 'c'. Check agreement and each unchanged side separately."
+            },
+            {
+              "test": "resolve('a','b','c') == None",
+              "say": "Expected resolve('a','b','c') to return None. Check agreement and each unchanged side separately."
+            },
+            {
+              "test": "resolve('a','b','b') == 'b'",
+              "say": "Expected resolve('a','b','b') to return 'b'. Check agreement and each unchanged side separately."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why retain a base revision?",
+        "options": [
+          "To identify which edits were concurrent",
+          "To shorten the displayed text"
+        ],
+        "right": 0,
+        "why": "A shared reference separates a one-sided edit from conflicting changes."
+      },
+      {
+        "ask": "What makes resolution safe across another edit?",
+        "options": [
+          "A conditional save of the chosen draft",
+          "Closing the comparison screen"
+        ],
+        "right": 0,
+        "why": "The server must still match the draft the learner reviewed."
+      }
+    ],
+    "project": "Write the copy a learner sees when two notes conflict. List the state retained after each choice.",
+    "twist": "A device goes offline while the learner is comparing two drafts.",
+    "example": "Persist both drafts, the base revision and the intended resolution locally. On reconnect revalidate the base. Acknowledge only after the chosen revision is committed.",
+    "explain": "Where would automatic line merging risk changing meaning?"
+  },
+  {
+    "n": 10,
+    "title": "Catch up after a long offline session",
+    "path": [
+      "Device log",
+      "Change feed",
+      "Checkpoint"
+    ],
+    "topics": [
+      {
+        "name": "Outbox size",
+        "text": "A device records 120 cursor movements in an hour offline. If only the final position matters, coalesce those pending updates into one. Keep semantically distinct actions such as quiz attempts and completion events.",
+        "example": "The phone receives events 31 through 40 and stores changes 31 through 34 before a crash.",
+        "q": {
+          "ask": "Which event is safest to replace with the latest value?",
+          "options": [
+            "A transient scroll position",
+            "An independently scored attempt"
+          ],
+          "right": 0,
+          "why": "Replacing history with a snapshot loses individual outcomes."
+        }
+      },
+      {
+        "name": "Cursors",
+        "text": "A server change feed can return rows after a stable sequence number. Use a deterministic order and a tie-breaker when timestamps collide. Apply a batch before advancing its checkpoint.",
+        "example": "Its durable checkpoint is still 30. Request the batch again, ignoring any existing event IDs.",
+        "q": {
+          "ask": "Why can timestamp-only pagination lose changes?",
+          "options": [
+            "Multiple events share a timestamp",
+            "The timestamp contains digits"
+          ],
+          "right": 0,
+          "why": "A strict greater-than query skips remaining events sharing the last time on the previous page."
+        }
+      },
+      {
+        "name": "Retention",
+        "text": "A server retaining seven days of events cannot replay a month-old cursor. Return a fresh snapshot with a matching high-water mark. Preserve pending local work while rebuilding the base.",
+        "example": "After applying every event through 40, save checkpoint 40. No events are missing.",
+        "q": {
+          "ask": "What must a snapshot include for safe continuation?",
+          "options": [
+            "A corresponding feed position",
+            "The current phone time"
+          ],
+          "right": 0,
+          "why": "The cursor identifies exactly which committed events are already represented in the snapshot."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "page.py",
+      "runLabel": "Run checks",
+      "title": "Repair page()",
+      "text": "Given distinct integer sequence numbers in any order, return the first limit numbers strictly after the cursor, ascending. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def page(events, after, limit):\n    return events[:limit]\n",
+      "answer": "def page(events, after, limit):\n    return sorted(e for e in events if e > after)[:limit]\n",
+      "mode": "script",
+      "hints": [
+        "Filter before ordering and slicing.",
+        "Trace page([7,4,6,5],4,2) by hand. Its result should be [5,6].",
+        "A strict greater-than query skips remaining events sharing the last time on the previous page."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "page([7,4,6,5],4,2) == [5,6]",
+              "say": "Expected page([7,4,6,5],4,2) to return [5,6]. Filter before ordering and slicing."
+            },
+            {
+              "test": "page([2,3],3,5) == []",
+              "say": "Expected page([2,3],3,5) to return []. Filter before ordering and slicing."
+            },
+            {
+              "test": "page([9,1],0,1) == [1]",
+              "say": "Expected page([9,1],0,1) to return [1]. Filter before ordering and slicing."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "A device has 500 unique events in pages of 100. How many full pages?",
+        "options": [
+          "Five",
+          "Four"
+        ],
+        "right": 0,
+        "why": "500 divided by 100 gives five full pages."
+      },
+      {
+        "ask": "When is a queued attempt safe to discard?",
+        "options": [
+          "After durable acknowledgment",
+          "After reading a newer cursor"
+        ],
+        "right": 0,
+        "why": "A read checkpoint does not confirm acceptance of a local write."
+      }
+    ],
+    "project": "Design a reconnect protocol for 500 queued edits and a feed page size of 100. Include a crash recovery point.",
+    "twist": "The server has compacted the feed past the phone’s cursor.",
+    "example": "Fetch a snapshot with a watermark. Rebase pending local edits, surface conflicts, then continue from that watermark. Repeat a page after a crash and verify repeated event IDs have no extra effect.",
+    "explain": "Which changes can you compact without sacrificing the audit trail?"
+  },
+  {
+    "n": 11,
+    "title": "Make retries safe across devices",
+    "path": [
+      "Request ID",
+      "Transaction",
+      "Reward ledger"
+    ],
+    "topics": [
+      {
+        "name": "Request identity",
+        "text": "A timeout after sending a completion is ambiguous. Reusing an operation ID lets the server recognize a replay. Scope the ID to the authenticated learner and compare payloads to catch accidental reuse.",
+        "example": "Device A sends completion X. The transaction creates one reward but the reply is lost.",
+        "q": {
+          "ask": "What ID should a retry carry?",
+          "options": [
+            "The original operation ID",
+            "A newly generated ID"
+          ],
+          "right": 0,
+          "why": "A new ID makes a retry indistinguishable from a fresh intent to the request layer."
+        }
+      },
+      {
+        "name": "Business identity",
+        "text": "Two devices can independently generate different IDs for the same completion. A unique reward key uses learner, course, lesson and reset generation. Store the completion and ledger entry in one transaction.",
+        "example": "A retries X while device B sends Y for the same lesson and enrollment.",
+        "q": {
+          "ask": "Which rule stops independent devices awarding two points?",
+          "options": [
+            "Unique reward per logical completion",
+            "Unique network request IDs alone"
+          ],
+          "right": 0,
+          "why": "The database must enforce the product rule even when two legitimate requests race."
+        }
+      },
+      {
+        "name": "Recovery",
+        "text": "Imagine the transaction succeeds and the server stops before replying. A replay reads the committed outcome. If a duplicate has a different payload, reject it rather than returning an unrelated success.",
+        "example": "The request log recognizes X and the reward key blocks the second credit for Y. Total reward stays one.",
+        "q": {
+          "ask": "What test targets the ambiguous window?",
+          "options": [
+            "Drop the response after commit and replay",
+            "Only reject malformed JSON"
+          ],
+          "right": 0,
+          "why": "The failure must happen after the durable write to exercise deduplication."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "points.py",
+      "runLabel": "Run checks",
+      "title": "Repair points()",
+      "text": "Each event is a tuple of learner, course, lesson, generation and request ID. Count distinct reward keys. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def points(events):\n    return len(events)\n",
+      "answer": "def points(events):\n    return len({e[:4] for e in events})\n",
+      "mode": "script",
+      "hints": [
+        "Ignore the request ID when counting rewards.",
+        "Trace points([('a','s',1,1,'x'),('a','s',1,1,'y')]) by hand. Its result should be 1.",
+        "The database must enforce the product rule even when two legitimate requests race."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "points([('a','s',1,1,'x'),('a','s',1,1,'y')]) == 1",
+              "say": "Expected points([('a','s',1,1,'x'),('a','s',1,1,'y')]) to return 1. Ignore the request ID when counting rewards."
+            },
+            {
+              "test": "points([('a','s',1,1,'x'),('a','s',1,2,'z')]) == 2",
+              "say": "Expected points([('a','s',1,1,'x'),('a','s',1,2,'z')]) to return 2. Ignore the request ID when counting rewards."
+            },
+            {
+              "test": "points([]) == 0",
+              "say": "Expected points([]) to return 0. Ignore the request ID when counting rewards."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which changes must be atomic here?",
+        "options": [
+          "Completion and its reward record",
+          "Rendering and email delivery"
+        ],
+        "right": 0,
+        "why": "A partial database commit can award points without completion or vice versa."
+      },
+      {
+        "ask": "The same request ID describes a different lesson. What now?",
+        "options": [
+          "Reject the conflicting reuse",
+          "Return the first lesson’s success"
+        ],
+        "right": 0,
+        "why": "Request identity must match the original payload."
+      }
+    ],
+    "project": "Build a replay matrix with exact retries, two clients and a legitimate reset. Show point totals after each operation.",
+    "twist": "The old device retries after a new enrollment has started.",
+    "example": "Validate the active generation before inserting. A unique reward constraint handles races within the generation. Save the response alongside the accepted operation and return it for identical retries.",
+    "explain": "When does an idempotency key fail to enforce a business invariant?"
+  },
+  {
+    "n": 12,
+    "title": "Defend the progress service",
+    "path": [
+      "Client queue",
+      "Transactional API",
+      "Change feed"
+    ],
+    "topics": [
+      {
+        "name": "Budget",
+        "text": "With 24,000 active clients saving every 30 seconds, average traffic is 800 writes per second. A fourfold peak reaches 3,200. Polling every ten seconds adds 2,400 reads per second on average under even spacing.",
+        "example": "A learner population of 24,000 makes one save each per 30 seconds on average.",
+        "q": {
+          "ask": "Which figure drives the peak write test?",
+          "options": [
+            "3,200 per second",
+            "800 per second"
+          ],
+          "right": 0,
+          "why": "Average throughput can conceal bursts. Test a burst and measure how long the backlog takes to clear."
+        }
+      },
+      {
+        "name": "Architecture",
+        "text": "Start with a transactional store when completion and rewards must agree. Model the normal path and the response-loss path before introducing a broker. Add asynchronous work where delayed delivery is acceptable.",
+        "example": "The design must absorb a burst four times higher and a separate polling workload.",
+        "q": {
+          "ask": "Which operation could happen after commit?",
+          "options": [
+            "Sending a celebration email",
+            "Enforcing the reward uniqueness rule"
+          ],
+          "right": 0,
+          "why": "Separate user-visible correctness from deferrable notifications."
+        }
+      },
+      {
+        "name": "Defense",
+        "text": "A design review should name a rejected option, a measurable trigger for changing course and a rollback. Polling is simple but consumes capacity even when nothing changes. Push delivery adds connection management.",
+        "example": "Test the combined load. Check both visible sync delay and duplicate rewards before calling the design ready.",
+        "q": {
+          "ask": "When would you investigate push delivery?",
+          "options": [
+            "Polling saturates reads while most responses are empty",
+            "A diagram looks too small"
+          ],
+          "right": 0,
+          "why": "Collect empty-poll ratio, synchronization delay and read capacity before accepting extra complexity."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "peak.py",
+      "runLabel": "Run checks",
+      "title": "Repair peak()",
+      "text": "Compute peak saves per second using positive input counts. Round the final result up to a whole request. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def peak(clients, seconds, multiplier):\n    return clients // seconds\n",
+      "answer": "def peak(clients, seconds, multiplier):\n    return -( (-clients * multiplier) // seconds )\n",
+      "mode": "script",
+      "hints": [
+        "Use ceiling division after multiplying, including partial seconds of throughput.",
+        "Trace peak(24000,30,4) by hand. Its result should be 3200.",
+        "Separate user-visible correctness from deferrable notifications."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "peak(24000,30,4) == 3200",
+              "say": "Expected peak(24000,30,4) to return 3200. Use ceiling division after multiplying, including partial seconds of throughput."
+            },
+            {
+              "test": "peak(10,3,2) == 7",
+              "say": "Expected peak(10,3,2) to return 7. Use ceiling division after multiplying, including partial seconds of throughput."
+            },
+            {
+              "test": "peak(1,10,1) == 1",
+              "say": "Expected peak(1,10,1) to return 1. Use ceiling division after multiplying, including partial seconds of throughput."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "A ten-second poll and two seconds of work can miss which target?",
+        "options": [
+          "Ten-second end-to-end freshness",
+          "A 30-second deadline under those bounds"
+        ],
+        "right": 0,
+        "why": "The poll can use the whole budget before fetching begins."
+      },
+      {
+        "ask": "What belongs in a rollback plan?",
+        "options": [
+          "A trigger, a reversible change and a data-preservation check",
+          "Only a link to a dashboard"
+        ],
+        "right": 0,
+        "why": "Recovery needs an action and a way to verify its effect."
+      }
+    ],
+    "project": "Run a 45-minute progress-sync interview. Allocate 5 minutes to scope, 10 to the write path, 5 to load, 10 to retries, 10 to conflict analysis and 5 to defense.",
+    "twist": "An AI tool suggests accepting the newest device timestamp. A phone clock runs five minutes fast.",
+    "example": "Show how the phone can erase newer work. Use server versions for edits, monotonic completion, a generation for resets and a local outbox. Test at 3,200 writes per second and roll back the client refresh change if end-to-end delay regresses.",
+    "explain": "Defend one database versus a queue and a second store using your projected traffic."
+  },
+  {
+    "n": 13,
+    "title": "Size a ticket launch",
+    "path": [
+      "Visitors",
+      "Gateway",
+      "Booking API"
+    ],
+    "topics": [
+      {
+        "name": "Units",
+        "text": "12,000 visitors arrive over one minute. Each reads five pages and tries one hold. First convert visitors to 200 per second. Then multiply by the work per visitor. Keep reads separate from writes because they stress different resources.",
+        "example": "A campaign brings 12,000 visitors to an event page in one minute.",
+        "q": {
+          "ask": "What is the average read rate?",
+          "options": [
+            "1,000 per second",
+            "200 per second"
+          ],
+          "right": 0,
+          "why": "Five reads per visitor multiply the arrival rate. The remaining 200 holds per second follow a different path."
+        }
+      },
+      {
+        "name": "Bursts",
+        "text": "A fivefold burst can drive 5,000 reads and 1,000 holds per second. This is a planning assumption. Verify it with short windows because a one-minute average can hide a one-second rush.",
+        "example": "At five reads per visitor that is 60,000 reads and 12,000 holds in the minute.",
+        "q": {
+          "ask": "How many total requests per second at that peak?",
+          "options": [
+            "6,000",
+            "1,200"
+          ],
+          "right": 0,
+          "why": "Apply the multiplier once to the combined baseline. Document whether the two peaks overlap."
+        }
+      },
+      {
+        "name": "Bandwidth",
+        "text": "A compressed 20 kB response at 5,000 reads per second produces 100 MB per second before overhead using decimal units. A CDN can absorb public catalog traffic while personalized availability still reaches the origin.",
+        "example": "At five times baseline expect 5,000 reads and 1,000 hold requests per second during the modeled burst.",
+        "q": {
+          "ask": "What traffic is safe to share broadly?",
+          "options": [
+            "Public event posters",
+            "Private reservation details"
+          ],
+          "right": 0,
+          "why": "The cache boundary depends on who is allowed to see a response."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "rates.py",
+      "runLabel": "Run checks",
+      "title": "Repair rates()",
+      "text": "Return peak reads and holds per second as a pair. Assume one hold per visitor and positive duration. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def rates(visitors, seconds, reads, burst):\n    return (visitors, visitors / seconds)\n",
+      "answer": "def rates(visitors, seconds, reads, burst):\n    return (visitors * reads * burst / seconds, visitors * burst / seconds)\n",
+      "mode": "script",
+      "hints": [
+        "Scale visitors per second separately for reads and holds.",
+        "Trace rates(12000,60,5,5) by hand. Its result should be (5000,1000).",
+        "Apply the multiplier once to the combined baseline. Document whether the two peaks overlap."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "rates(12000,60,5,5) == (5000,1000)",
+              "say": "Expected rates(12000,60,5,5) to return (5000,1000). Scale visitors per second separately for reads and holds."
+            },
+            {
+              "test": "rates(60,30,0,2) == (0,4)",
+              "say": "Expected rates(60,30,0,2) to return (0,4). Scale visitors per second separately for reads and holds."
+            },
+            {
+              "test": "rates(3,2,2,1) == (3,1.5)",
+              "say": "Expected rates(3,2,2,1) to return (3,1.5). Scale visitors per second separately for reads and holds."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why separate catalog reads and seat holds?",
+        "options": [
+          "They have different consistency and resource needs",
+          "They use different URL lengths"
+        ],
+        "right": 0,
+        "why": "A public description can be served from a cache. A hold needs authoritative state."
+      },
+      {
+        "ask": "What does a 60-second average conceal?",
+        "options": [
+          "Subsecond bursts",
+          "The total request count over that minute"
+        ],
+        "right": 0,
+        "why": "An average preserves volume over its interval but hides timing."
+      }
+    ],
+    "project": "Create a capacity sheet for the launch. Include requests per second, response size, egress and the source of each assumption.",
+    "twist": "One artist attracts 80% of all holds to a single event.",
+    "example": "The peak event receives 800 holds per second. Test contention on that event separately. Distributing requests across servers cannot remove contention on one inventory record.",
+    "explain": "Which traffic assumption would you verify first and how?"
+  },
+  {
+    "n": 14,
+    "title": "Measure tail latency",
+    "path": [
+      "Load driver",
+      "Service",
+      "Latency sample"
+    ],
+    "topics": [
+      {
+        "name": "Percentiles",
+        "text": "Sort request durations and choose the observation at rank ceil(0.95 × count). This nearest-rank p95 tells you how slow the boundary of the fastest 95% is. Always state your convention and sample size.",
+        "example": "Record 18 replies at 80 ms, one at 300 ms and one at 900 ms.",
+        "q": {
+          "ask": "With 20 samples which rank is p95?",
+          "options": [
+            "19th smallest",
+            "Largest"
+          ],
+          "right": 0,
+          "why": "One outlier can sit above p95. At small sample sizes report the full distribution too."
+        }
+      },
+      {
+        "name": "Errors",
+        "text": "A service that immediately rejects half its traffic can look fast. Report offered requests, successful responses, error rate and latency together. Keep separate timing for rejected requests.",
+        "example": "The nearest-rank 95th percentile selects item 19. It is 300 ms, even though one user waited 900 ms.",
+        "q": {
+          "ask": "What makes a latency improvement suspect?",
+          "options": [
+            "Successful throughput fell sharply",
+            "The test used the same input"
+          ],
+          "right": 0,
+          "why": "Dropping slow work changes the population being measured."
+        }
+      },
+      {
+        "name": "Method",
+        "text": "A closed loop waits for a response before sending the next request. During overload it may unintentionally reduce offered load. A scheduled arrival test can expose queueing. Use a controlled local service and bounded traffic.",
+        "example": "Record timeout and rejection counts too. Excluding the slowest reply can distort the comparison.",
+        "q": {
+          "ask": "Which test better models a fixed launch schedule?",
+          "options": [
+            "Arrivals scheduled independently of replies",
+            "One client waiting after each reply"
+          ],
+          "right": 0,
+          "why": "A waiting client slows down when the service slows. Record missed dispatches if the generator falls behind."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "p95.py",
+      "runLabel": "Run checks",
+      "title": "Repair p95()",
+      "text": "Return nearest-rank p95 for a nonempty unsorted list. Use integer ceiling division. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def p95(ms):\n    return max(ms)\n",
+      "answer": "def p95(ms):\n    return sorted(ms)[(95*len(ms)+99)//100-1]\n",
+      "mode": "script",
+      "hints": [
+        "Sort, find a one-based ceiling rank, then subtract one.",
+        "Trace p95(list(range(20,0,-1))) by hand. Its result should be 19.",
+        "Dropping slow work changes the population being measured."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "p95(list(range(20,0,-1))) == 19",
+              "say": "Expected p95(list(range(20,0,-1))) to return 19. Sort, find a one-based ceiling rank, then subtract one."
+            },
+            {
+              "test": "p95([30,10]) == 30",
+              "say": "Expected p95([30,10]) to return 30. Sort, find a one-based ceiling rank, then subtract one."
+            },
+            {
+              "test": "p95(list(range(1,101))) == 95",
+              "say": "Expected p95(list(range(1,101))) to return 95. Sort, find a one-based ceiling rank, then subtract one."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why record sample size?",
+        "options": [
+          "A small sample gives unstable tail estimates",
+          "It converts seconds to milliseconds"
+        ],
+        "right": 0,
+        "why": "Rare slow requests can be absent in a short run."
+      },
+      {
+        "ask": "A timeout never returns a success. Where should it appear?",
+        "options": [
+          "Failure counts and timeout measurements",
+          "Nowhere in the report"
+        ],
+        "right": 0,
+        "why": "Missing failed attempts overstates reliability."
+      }
+    ],
+    "project": "Compare three local runs with offered rates of 50, 100 and 200 requests per second. Use synthetic samples if needed and label them. Plot p95 alongside errors.",
+    "twist": "The fastest run rejects one third of its requests.",
+    "example": "Exclude that configuration from consideration if it misses the success target. Present accepted throughput and failure latency separately. Rerun with equal warm-up and duration.",
+    "explain": "What would convince you that an improvement was caused by your change?"
+  },
+  {
+    "n": 15,
+    "title": "Locate the first bottleneck",
+    "path": [
+      "Worker pool",
+      "Connection pool",
+      "Database"
+    ],
+    "topics": [
+      {
+        "name": "Concurrency",
+        "text": "In a stable workload, average in-flight requests equal throughput times average time in the system. At 200 requests per second and 0.2 seconds each, about 40 requests are in flight. Use mean duration with this relationship.",
+        "example": "A request spends 220 ms waiting, 30 ms querying and 20 ms rendering.",
+        "q": {
+          "ask": "How many at 100 per second and 50 ms?",
+          "options": [
+            "Five",
+            "Fifty"
+          ],
+          "right": 0,
+          "why": "Convert milliseconds to seconds before multiplying."
+        }
+      },
+      {
+        "name": "Pools",
+        "text": "Thirty workers share ten database connections. If each query holds a connection for 100 ms, ten continuously busy connections finish about 100 queries per second before overhead. Extra workers may only wait longer.",
+        "example": "Of 270 ms total, the pool wait dominates. Doubling render speed saves only 10 ms.",
+        "q": {
+          "ask": "What should you measure before adding workers?",
+          "options": [
+            "Connection wait and query duration",
+            "Source file count"
+          ],
+          "right": 0,
+          "why": "A trace separates time waiting to borrow a connection from time executing SQL."
+        }
+      },
+      {
+        "name": "Backpressure",
+        "text": "When arrivals exceed sustainable service, unbounded waiting consumes memory and pushes work beyond deadlines. Bound the queue and reject excess requests early with retry guidance. Watch for synchronized client retries.",
+        "example": "Measure connection use and the cost of competing queries before changing the pool limit.",
+        "q": {
+          "ask": "What happens if 150 arrive and 100 finish each second?",
+          "options": [
+            "Backlog grows by 50 per second",
+            "The queue stays constant"
+          ],
+          "right": 0,
+          "why": "An unlimited queue moves visible failure into the future. It does not add processing capacity."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "backlog.py",
+      "runLabel": "Run checks",
+      "title": "Repair backlog()",
+      "text": "Return queued work after a constant-rate interval with no drops. The result cannot be negative. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def backlog(start, arrivals, capacity, seconds):\n    return start + arrivals * seconds\n",
+      "answer": "def backlog(start, arrivals, capacity, seconds):\n    return max(0, start + (arrivals-capacity)*seconds)\n",
+      "mode": "script",
+      "hints": [
+        "Subtract completed work and clamp at zero.",
+        "Trace backlog(0,150,100,10) by hand. Its result should be 500.",
+        "A trace separates time waiting to borrow a connection from time executing SQL."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "backlog(0,150,100,10) == 500",
+              "say": "Expected backlog(0,150,100,10) to return 500. Subtract completed work and clamp at zero."
+            },
+            {
+              "test": "backlog(10,1,5,5) == 0",
+              "say": "Expected backlog(10,1,5,5) to return 0. Subtract completed work and clamp at zero."
+            },
+            {
+              "test": "backlog(7,4,4,2) == 7",
+              "say": "Expected backlog(7,4,4,2) to return 7. Subtract completed work and clamp at zero."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "At 200 requests per second with a mean duration of 0.2 seconds, how many are in flight on average?",
+        "options": [
+          "40",
+          "1,000"
+        ],
+        "right": 0,
+        "why": "Multiply the rate by time spent in the system."
+      },
+      {
+        "ask": "What is a risk of an unbounded queue?",
+        "options": [
+          "Memory growth and expired requests",
+          "Automatic elimination of retries"
+        ],
+        "right": 0,
+        "why": "Waiting requests still consume resources."
+      }
+    ],
+    "project": "Annotate a trace with 220 ms pool wait, 30 ms query time and 20 ms application time. Propose one experiment.",
+    "twist": "Database CPU is already near saturation and new application instances open more connections.",
+    "example": "Inspect expensive queries and narrow the work per request first. Bound concurrent database calls, compare wait time and throughput, and revert if errors increase.",
+    "explain": "When would increasing the pool be a reasonable experiment?"
+  },
+  {
+    "n": 16,
+    "title": "Cache the catalog safely",
+    "path": [
+      "Catalog read",
+      "Cache",
+      "Source store"
+    ],
+    "topics": [
+      {
+        "name": "Cache aside",
+        "text": "On a cache miss, load the event from storage, populate the cache with a time to live and return it. On a hit, avoid the origin. Measure the miss cost along with the hit ratio.",
+        "example": "A poster expires at 10:00. Fifty readers arrive together.",
+        "q": {
+          "ask": "At 1,000 reads per second and 90% hits, how many reach storage in steady state?",
+          "options": [
+            "100 per second",
+            "900 per second"
+          ],
+          "right": 0,
+          "why": "The origin receives the missing 10% before additional refresh traffic."
+        }
+      },
+      {
+        "name": "Freshness",
+        "text": "Separate poster, price and availability. A poster can remain cached longer than a changing price. Treat displayed availability as a hint and recheck on hold. A TTL bounds residence time after insertion, not necessarily data age at the source.",
+        "example": "One reader refreshes it while others share the same in-flight result.",
+        "q": {
+          "ask": "Which decision must use current inventory?",
+          "options": [
+            "Granting a hold",
+            "Showing a poster"
+          ],
+          "right": 0,
+          "why": "The cost of stale information differs by action."
+        }
+      },
+      {
+        "name": "Stampedes",
+        "text": "A popular key expires and hundreds of readers miss together. Coalesce concurrent refreshes for that key. Randomized expiry spreads unrelated keys across time. Define whether an old value is acceptable while refreshing.",
+        "example": "Fifty user requests cause one refresh in this coordination scope. A separate replica may still refresh independently.",
+        "q": {
+          "ask": "What protects a single hot key on expiry?",
+          "options": [
+            "One in-flight refresh shared by waiters",
+            "Adding more identical refresh requests"
+          ],
+          "right": 0,
+          "why": "Random expiry alone cannot coordinate readers that miss the very same key."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "fresh.py",
+      "runLabel": "Run checks",
+      "title": "Repair fresh()",
+      "text": "Return True for a nonnegative age strictly below the TTL. Treat future creation times as invalid. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def fresh(created, now, ttl):\n    return now-created <= ttl\n",
+      "answer": "def fresh(created, now, ttl):\n    return 0 <= now-created < ttl\n",
+      "mode": "script",
+      "hints": [
+        "Age zero is valid only with a positive TTL.",
+        "Trace fresh(10,15,5) by hand. Its result should be False.",
+        "The cost of stale information differs by action."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "fresh(10,15,5) == False",
+              "say": "Expected fresh(10,15,5) to return False. Age zero is valid only with a positive TTL."
+            },
+            {
+              "test": "fresh(10,14,5) == True",
+              "say": "Expected fresh(10,14,5) to return True. Age zero is valid only with a positive TTL."
+            },
+            {
+              "test": "fresh(10,9,5) == False",
+              "say": "Expected fresh(10,9,5) to return False. Age zero is valid only with a positive TTL."
+            },
+            {
+              "test": "fresh(10,10,0) == False",
+              "say": "Expected fresh(10,10,0) to return False. Age zero is valid only with a positive TTL."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "When should a personalized price share a public entry?",
+        "options": [
+          "Never while it depends on private eligibility",
+          "Whenever traffic spikes"
+        ],
+        "right": 0,
+        "why": "A key shared across people cannot represent distinct entitlements safely."
+      },
+      {
+        "ask": "What should accompany a high hit rate?",
+        "options": [
+          "A freshness and correctness measure",
+          "Only cache memory usage"
+        ],
+        "right": 0,
+        "why": "A fast stale response can violate the product contract."
+      }
+    ],
+    "project": "Choose cache keys and freshness budgets for posters, personalized discounts and availability. Estimate origin misses.",
+    "twist": "The catalog origin is down just as the most popular poster expires.",
+    "example": "Serve a bounded stale poster with a refresh deadline. Keep user-specific discounts isolated. Reconfirm price and availability against authoritative state before a sale.",
+    "explain": "How would you keep a cache outage from taking down the database?"
+  },
+  {
+    "n": 17,
+    "title": "Reserve the last seat atomically",
+    "path": [
+      "Buyer request",
+      "Conditional update",
+      "Seat hold"
+    ],
+    "topics": [
+      {
+        "name": "Race",
+        "text": "A and B read one remaining seat. Both pass an application check before either writes. A transaction must protect the decision and mutation together. A client-side disabled button only protects one screen.",
+        "example": "Two buyers each request the one remaining seat at the same instant.",
+        "q": {
+          "ask": "Where must the last-seat rule hold?",
+          "options": [
+            "At the authoritative write",
+            "Only on the checkout button"
+          ],
+          "right": 0,
+          "why": "Two devices can submit legitimate requests simultaneously."
+        }
+      },
+      {
+        "name": "Predicate",
+        "text": "Use UPDATE inventory SET remaining = remaining - 1 WHERE event_id = ? AND remaining > 0 RETURNING remaining. Confirm success from the returned row. Store the matching hold in the same transaction.",
+        "example": "A’s conditional update consumes it. B waits, then rechecks the predicate against zero.",
+        "q": {
+          "ask": "What signals failure for an existing sold-out event?",
+          "options": [
+            "No row returned",
+            "A negative remaining count"
+          ],
+          "right": 0,
+          "why": "The predicate prevents decrement below zero. A missing event needs separate handling."
+        }
+      },
+      {
+        "name": "Expiration",
+        "text": "Holds expire when a buyer abandons checkout. A release and a confirmation may race. Permit only one transition from held, and adjust available inventory in the same transaction as a successful release.",
+        "example": "A commits one hold. B receives sold out. The inventory never becomes negative.",
+        "q": {
+          "ask": "A release worker runs twice. How often should stock increase?",
+          "options": [
+            "Once",
+            "Twice"
+          ],
+          "right": 0,
+          "why": "Conditioning on the prior state prevents repeated compensation."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "reserve.py",
+      "runLabel": "Run checks",
+      "title": "Repair reserve()",
+      "text": "Return remaining stock and a success flag. Reject nonpositive requests and requests above stock without changing anything. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def reserve(stock, amount):\n    return (stock-amount, True)\n",
+      "answer": "def reserve(stock, amount):\n    return (stock-amount, True) if 0 < amount <= stock else (stock, False)\n",
+      "mode": "script",
+      "hints": [
+        "Treat exact exhaustion as a successful reservation.",
+        "Trace reserve(1,1) by hand. Its result should be (0,True).",
+        "The predicate prevents decrement below zero. A missing event needs separate handling."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "reserve(1,1) == (0,True)",
+              "say": "Expected reserve(1,1) to return (0,True). Treat exact exhaustion as a successful reservation."
+            },
+            {
+              "test": "reserve(0,1) == (0,False)",
+              "say": "Expected reserve(0,1) to return (0,False). Treat exact exhaustion as a successful reservation."
+            },
+            {
+              "test": "reserve(3,-1) == (3,False)",
+              "say": "Expected reserve(3,-1) to return (3,False). Treat exact exhaustion as a successful reservation."
+            },
+            {
+              "test": "reserve(2,3) == (2,False)",
+              "say": "Expected reserve(2,3) to return (2,False). Treat exact exhaustion as a successful reservation."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What must roll back if creating a hold fails?",
+        "options": [
+          "The stock decrement",
+          "The buyer’s page refresh"
+        ],
+        "right": 0,
+        "why": "Partial commits leak inventory."
+      },
+      {
+        "ask": "How many successful one-seat holds can one remaining seat support?",
+        "options": [
+          "One",
+          "Two if both read early"
+        ],
+        "right": 0,
+        "why": "A valid design preserves inventory even with concurrent reads."
+      }
+    ],
+    "project": "Write the conditional update and a test with two buyers starting together for one seat. State the final stock and number of holds.",
+    "twist": "A buyer confirms while the expiration worker releases the same hold.",
+    "example": "Serialize the transition using the hold ID and expected state. Check expiry against the database time. Only the winning transition may adjust inventory. The Python exercise models the decision, while a real race test needs concurrent database sessions.",
+    "explain": "Why is a correct single-threaded stock function insufficient for concurrency?"
+  },
+  {
+    "n": 18,
+    "title": "Recover gracefully from stale availability",
+    "path": [
+      "Event page",
+      "Hold service",
+      "Waitlist"
+    ],
+    "topics": [
+      {
+        "name": "State machine",
+        "text": "Model available, held, sold and released as explicit states. A transition must name the allowed prior state and owner. A public read model can lag behind the write model.",
+        "example": "A cached page lists one seat. Another buyer has just claimed it.",
+        "q": {
+          "ask": "The page says available but the authoritative hold fails. Which wins?",
+          "options": [
+            "The hold service",
+            "The cached count"
+          ],
+          "right": 0,
+          "why": "Display data cannot grant a reservation."
+        }
+      },
+      {
+        "name": "User recovery",
+        "text": "Distinguish a confirmed sold-out response from an unknown outcome. A timeout may hide a committed hold. Show a pending status, query by request ID and offer alternatives after confirming failure.",
+        "example": "The hold service rejects a new request after checking current inventory.",
+        "q": {
+          "ask": "What should follow an ambiguous timeout?",
+          "options": [
+            "Check the existing hold",
+            "Immediately make a second independent hold"
+          ],
+          "right": 0,
+          "why": "Creating a new intent can consume another seat."
+        }
+      },
+      {
+        "name": "Reconciliation",
+        "text": "Compare initial inventory to available seats plus active holds plus sales. Use a consistent snapshot and account for cancellations. Alert on mismatches and retain a trace for investigation.",
+        "example": "Show the waitlist for a confirmed rejection. A timeout instead requires a status lookup.",
+        "q": {
+          "ask": "100 seats, 30 available, 12 held and 57 sold. What is missing?",
+          "options": [
+            "One unaccounted seat",
+            "Nothing"
+          ],
+          "right": 0,
+          "why": "The categories sum to 99. Check timing and release events before correcting inventory."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "action.py",
+      "runLabel": "Run checks",
+      "title": "Repair action()",
+      "text": "Return 'confirm' for held, 'alternatives' for sold_out and 'lookup' for every uncertain result. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def action(result):\n    return 'confirm' if result == 'held' else 'alternatives'\n",
+      "answer": "def action(result):\n    return {'held':'confirm','sold_out':'alternatives'}.get(result,'lookup')\n",
+      "mode": "script",
+      "hints": [
+        "Describe known outcomes explicitly. Use a safe default.",
+        "Trace action('held') by hand. Its result should be 'confirm'.",
+        "Creating a new intent can consume another seat."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "action('held') == 'confirm'",
+              "say": "Expected action('held') to return 'confirm'. Describe known outcomes explicitly. Use a safe default."
+            },
+            {
+              "test": "action('sold_out') == 'alternatives'",
+              "say": "Expected action('sold_out') to return 'alternatives'. Describe known outcomes explicitly. Use a safe default."
+            },
+            {
+              "test": "action('timeout') == 'lookup'",
+              "say": "Expected action('timeout') to return 'lookup'. Describe known outcomes explicitly. Use a safe default."
+            },
+            {
+              "test": "action('unknown') == 'lookup'",
+              "say": "Expected action('unknown') to return 'lookup'. Describe known outcomes explicitly. Use a safe default."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which response justifies offering a waitlist immediately?",
+        "options": [
+          "Confirmed sold out",
+          "An unknown write outcome"
+        ],
+        "right": 0,
+        "why": "A timeout leaves the hold status unresolved."
+      },
+      {
+        "ask": "What makes an inventory audit meaningful?",
+        "options": [
+          "Consistent observations of all categories",
+          "Mixing totals from unrelated times"
+        ],
+        "right": 0,
+        "why": "Concurrent transitions can create an apparent mismatch across different snapshots."
+      }
+    ],
+    "project": "Draw the recovery screens for stale inventory and a timeout. Include the lookup key and the action offered after each result.",
+    "twist": "A response is delayed until after a hold expires.",
+    "example": "Use server-provided expiry and revalidate on confirmation. A late success message cannot extend an expired hold. Offer alternatives without silently charging the buyer.",
+    "explain": "What does a user need to know before pressing retry?"
+  },
+  {
+    "n": 19,
+    "title": "Publish events without losing bookings",
+    "path": [
+      "Booking commit",
+      "Outbox relay",
+      "Notification"
+    ],
+    "topics": [
+      {
+        "name": "Dual writes",
+        "text": "Saving a reservation and publishing a message are two independent operations. A crash between them leaves a booking with no notification. Publishing first can instead announce a booking that never committed.",
+        "example": "Booking 81 and event E7 are written in one transaction.",
+        "q": {
+          "ask": "Which failure can follow a successful booking write?",
+          "options": [
+            "A missing event after a crash",
+            "Guaranteed delivery by default"
+          ],
+          "right": 0,
+          "why": "A database transaction does not automatically include an external broker."
+        }
+      },
+      {
+        "name": "Outbox",
+        "text": "Insert an event record in the same local transaction as the booking. A relay reads committed unsent rows, publishes the message and records success. Monitor the oldest unpublished event.",
+        "example": "A relay publishes E7 to notifications but stops before marking it published.",
+        "q": {
+          "ask": "What belongs in the local transaction?",
+          "options": [
+            "Booking and outbox row",
+            "An external email provider call"
+          ],
+          "right": 0,
+          "why": "The relay can retry later without keeping the reservation transaction open."
+        }
+      },
+      {
+        "name": "Ordering",
+        "text": "Publish with a stable event ID. If the relay stops after publishing but before marking success, the same event can reappear. Partition by booking when order matters and carry a sequence number.",
+        "example": "After restart E7 is sent again. The recipient must recognize the same event ID.",
+        "q": {
+          "ask": "What ordering is useful for confirmation and cancellation?",
+          "options": [
+            "Order within a booking",
+            "A total order across every event worldwide"
+          ],
+          "right": 0,
+          "why": "Independent bookings rarely need coordination. Per-booking order preserves the user’s history."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "unsent.py",
+      "runLabel": "Run checks",
+      "title": "Repair unsent()",
+      "text": "Return committed event IDs absent from the published set in commit order. Input IDs are distinct. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def unsent(committed, published):\n    return list(published)\n",
+      "answer": "def unsent(committed, published):\n    return [e for e in committed if e not in published]\n",
+      "mode": "script",
+      "hints": [
+        "Walk the committed sequence rather than a set difference.",
+        "Trace unsent([4,2,9],{2}) by hand. Its result should be [4,9].",
+        "The relay can retry later without keeping the reservation transaction open."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "unsent([4,2,9],{2}) == [4,9]",
+              "say": "Expected unsent([4,2,9],{2}) to return [4,9]. Walk the committed sequence rather than a set difference."
+            },
+            {
+              "test": "unsent([1],{1}) == []",
+              "say": "Expected unsent([1],{1}) to return []. Walk the committed sequence rather than a set difference."
+            },
+            {
+              "test": "unsent([3],set()) == [3]",
+              "say": "Expected unsent([3],set()) to return [3]. Walk the committed sequence rather than a set difference."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What can a delayed relay affect?",
+        "options": [
+          "Time until notification",
+          "The already committed seat count by itself"
+        ],
+        "right": 0,
+        "why": "The background step runs after the original transaction."
+      },
+      {
+        "ask": "What is a useful outbox health metric?",
+        "options": [
+          "Age of the oldest unpublished event",
+          "Total bookings since launch"
+        ],
+        "right": 0,
+        "why": "Old pending work exposes a stuck relay."
+      }
+    ],
+    "project": "Draw the transaction boundary and relay sequence. List recovery actions for a crash before commit and after publish.",
+    "twist": "The relay sends the same confirmation three times before updating its row.",
+    "example": "Have consumers deduplicate a stable event ID. Publish before marking sent so an uncertain crash favors a recoverable duplicate over silent loss. Track relay lag separately from delivery failures.",
+    "explain": "What guarantee does the outbox provide and what still depends on the consumer?"
+  },
+  {
+    "n": 20,
+    "title": "Build a retry-safe worker",
+    "path": [
+      "Delivery",
+      "Consumer",
+      "External provider"
+    ],
+    "topics": [
+      {
+        "name": "Redelivery",
+        "text": "A broker waits for an acknowledgment. A worker may finish work and crash before acknowledging, so the same event returns. Design a consumer that can process duplicates without multiplying effects.",
+        "example": "The broker delivers event E7 and the worker contacts the provider using E7 as its key.",
+        "q": {
+          "ask": "When should a worker acknowledge a database change?",
+          "options": [
+            "After its durable commit",
+            "Before attempting the write"
+          ],
+          "right": 0,
+          "why": "An early acknowledgment can permanently lose a task if the worker dies."
+        }
+      },
+      {
+        "name": "Deduplication",
+        "text": "For local changes, insert a processed-event marker with the effect in one transaction. For an external provider, use a stable provider-supported idempotency key or reconcile its recorded status.",
+        "example": "The provider accepts the request. The worker crashes before acknowledging the broker.",
+        "q": {
+          "ask": "Why is a local sent flag insufficient for external email?",
+          "options": [
+            "A crash can separate the send from the flag",
+            "It makes emails too short"
+          ],
+          "right": 0,
+          "why": "Marking before send risks loss. Marking after send risks duplicates. The provider’s contract matters."
+        }
+      },
+      {
+        "name": "Retry policy",
+        "text": "Retry transient failures with increasing delays and jitter. Bound the attempt count. Route a permanently invalid payload to a quarantine queue with a reason so it cannot block healthy messages.",
+        "example": "The same event and key return. A provider with durable idempotency can return the first outcome.",
+        "q": {
+          "ask": "A message fails schema validation repeatedly. What next?",
+          "options": [
+            "Isolate and inspect it",
+            "Retry forever immediately"
+          ],
+          "right": 0,
+          "why": "Retries cannot repair deterministic malformed input."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "deliver.py",
+      "runLabel": "Run checks",
+      "title": "Repair deliver()",
+      "text": "Return new IDs in first-seen order, skipping prior IDs and duplicates in this batch. Do not mutate seen. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def deliver(events, seen):\n    return [e for e in events if e not in seen]\n",
+      "answer": "def deliver(events, seen):\n    return [e for e in dict.fromkeys(events) if e not in seen]\n",
+      "mode": "script",
+      "hints": [
+        "A Python dictionary preserves first insertion order.",
+        "Trace deliver([2,1,2],set()) by hand. Its result should be [2,1].",
+        "Marking before send risks loss. Marking after send risks duplicates. The provider’s contract matters."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "deliver([2,1,2],set()) == [2,1]",
+              "say": "Expected deliver([2,1,2],set()) to return [2,1]. A Python dictionary preserves first insertion order."
+            },
+            {
+              "test": "deliver([2,3,3],{2}) == [3]",
+              "say": "Expected deliver([2,3,3],{2}) to return [3]. A Python dictionary preserves first insertion order."
+            },
+            {
+              "test": "deliver([],{1}) == []",
+              "say": "Expected deliver([],{1}) to return []. A Python dictionary preserves first insertion order."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why add jitter?",
+        "options": [
+          "Spread retries over time",
+          "Ensure every client retries simultaneously"
+        ],
+        "right": 0,
+        "why": "Synchronized retries recreate the overload."
+      },
+      {
+        "ask": "What must be atomic for a local consumer?",
+        "options": [
+          "Processed marker and local effect",
+          "Queue polling and UI rendering"
+        ],
+        "right": 0,
+        "why": "Splitting the two leaves a crash window."
+      }
+    ],
+    "project": "Trace delivery through processing, provider response and acknowledgment. Mark each possible crash point.",
+    "twist": "The provider reports a timeout and has no idempotency support.",
+    "example": "Treat the outcome as uncertain. Reconcile using a delivery reference where possible. If no lookup exists, document the duplicate versus loss trade-off and use manual review for sensitive effects.",
+    "explain": "Which part of the flow prevents a claim of exactly-once delivery?"
+  },
+  {
+    "n": 21,
+    "title": "Drain a backlog after an outage",
+    "path": [
+      "Incoming events",
+      "Queue",
+      "Workers"
+    ],
+    "topics": [
+      {
+        "name": "Accumulation",
+        "text": "A notification provider is unavailable for 30 minutes. At 40 messages per second, 72,000 unique messages arrive. Track unique backlog separately from retry attempts to avoid counting the same intent twice.",
+        "example": "Forty events arrive every second while a provider is down for 1,800 seconds.",
+        "q": {
+          "ask": "How many arrive in five minutes at 40 per second?",
+          "options": [
+            "12,000",
+            "200"
+          ],
+          "right": 0,
+          "why": "Convert five minutes to 300 seconds first."
+        }
+      },
+      {
+        "name": "Drain rate",
+        "text": "Workers can finish 100 messages per second after recovery. With 40 new messages per second the backlog shrinks by only 60 per second. Draining 72,000 takes 1,200 seconds if rates stay constant.",
+        "example": "Workers resume at 100 per second. Sixty per second are available for old work.",
+        "q": {
+          "ask": "How long is that in minutes?",
+          "options": [
+            "20",
+            "12"
+          ],
+          "right": 0,
+          "why": "Divide backlog by spare capacity. Using total throughput ignores ongoing arrivals."
+        }
+      },
+      {
+        "name": "Priorities",
+        "text": "A stale reminder may be useless after the event starts. Prioritize valid confirmations, expire obsolete work explicitly and keep lower-priority messages from starving. Track oldest age per class.",
+        "example": "72,000 queued events drain in 1,200 seconds. Verify arrival and completion rates throughout recovery.",
+        "q": {
+          "ask": "What indicates the system will never catch up at a fixed rate?",
+          "options": [
+            "Capacity at or below ongoing arrivals",
+            "A large queue with spare capacity"
+          ],
+          "right": 0,
+          "why": "The backlog needs a positive net drain rate."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "drain.py",
+      "runLabel": "Run checks",
+      "title": "Repair drain()",
+      "text": "Return whole seconds rounded up to empty the queue. Return zero if empty and None if it cannot catch up. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def drain(backlog, incoming, capacity):\n    return backlog / capacity\n",
+      "answer": "def drain(backlog, incoming, capacity):\n    return 0 if backlog == 0 else None if capacity <= incoming else -(-backlog // (capacity-incoming))\n",
+      "mode": "script",
+      "hints": [
+        "Use net capacity. Handle zero backlog before dividing.",
+        "Trace drain(72000,40,100) by hand. Its result should be 1200.",
+        "Divide backlog by spare capacity. Using total throughput ignores ongoing arrivals."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "drain(72000,40,100) == 1200",
+              "say": "Expected drain(72000,40,100) to return 1200. Use net capacity. Handle zero backlog before dividing."
+            },
+            {
+              "test": "drain(1,5,5) == None",
+              "say": "Expected drain(1,5,5) to return None. Use net capacity. Handle zero backlog before dividing."
+            },
+            {
+              "test": "drain(7,1,4) == 3",
+              "say": "Expected drain(7,1,4) to return 3. Use net capacity. Handle zero backlog before dividing."
+            },
+            {
+              "test": "drain(0,9,8) == 0",
+              "say": "Expected drain(0,9,8) to return 0. Use net capacity. Handle zero backlog before dividing."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What is the right denominator for recovery time?",
+        "options": [
+          "Capacity minus incoming rate",
+          "Total incoming rate"
+        ],
+        "right": 0,
+        "why": "Only spare capacity reduces old work."
+      },
+      {
+        "ask": "What deserves priority after service resumes?",
+        "options": [
+          "Still-valid confirmations",
+          "Already expired reminders"
+        ],
+        "right": 0,
+        "why": "Preserve customer value while tracking explicit discards."
+      }
+    ],
+    "project": "Plan recovery for the 30-minute outage. Compute drain time and define one queue-age alert.",
+    "twist": "The provider limits you to 50 sends per second for the next hour.",
+    "example": "With 40 incoming, spare capacity is 10 per second. After an hour 36,000 remain. At 100 per second afterward the remainder drains in 10 more minutes. Throttle retries to respect the cap.",
+    "explain": "Why can adding workers make a provider outage worse?"
+  },
+  {
+    "n": 22,
+    "title": "Choose a service objective",
+    "path": [
+      "Customer action",
+      "Outcome counter",
+      "Alert"
+    ],
+    "topics": [
+      {
+        "name": "Indicator",
+        "text": "Define a successful booking as a valid request receiving a correct terminal decision within two seconds. A legitimate sold-out decision counts as correct. A timeout does not. Exclude malformed requests explicitly.",
+        "example": "A window contains 100,000 eligible decisions, of which 75 failed.",
+        "q": {
+          "ask": "What belongs in the denominator?",
+          "options": [
+            "All eligible attempts",
+            "Only successful sales"
+          ],
+          "right": 0,
+          "why": "A denominator that drops failures hides the very behavior you want to observe."
+        }
+      },
+      {
+        "name": "Error budget",
+        "text": "A 99.9% objective across 100,000 eligible attempts permits 100 bad outcomes. Spending 75 leaves 25. State the window and whether counts represent attempts or unique user journeys.",
+        "example": "A 99.9% target allows 100 failures for this fixed window.",
+        "q": {
+          "ask": "How many failures remain after 90 bad attempts?",
+          "options": [
+            "10",
+            "90"
+          ],
+          "right": 0,
+          "why": "The budget is total allowed failures minus consumed failures."
+        }
+      },
+      {
+        "name": "Alerting",
+        "text": "Detect fast rises in user-visible failures and sustained slower degradation. A useful alert points to a service, an owner and a first diagnostic step. Check sample volume before acting on tiny percentages.",
+        "example": "Twenty-five failures remain. Track how quickly the remaining allowance is being consumed.",
+        "q": {
+          "ask": "Which is more actionable?",
+          "options": [
+            "Failed hold rate with a runbook",
+            "Host count without a threshold"
+          ],
+          "right": 0,
+          "why": "Infrastructure signals help diagnosis. User outcomes tell you whether to respond."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "budget.py",
+      "runLabel": "Run checks",
+      "title": "Repair budget()",
+      "text": "For a 99.9% objective return remaining whole failures. Allow negative values when overspent. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def budget(attempts, bad):\n    return attempts - bad\n",
+      "answer": "def budget(attempts, bad):\n    return attempts // 1000 - bad\n",
+      "mode": "script",
+      "hints": [
+        "One failure is allowed per full thousand attempts.",
+        "Trace budget(100000,75) by hand. Its result should be 25.",
+        "The budget is total allowed failures minus consumed failures."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "budget(100000,75) == 25",
+              "say": "Expected budget(100000,75) to return 25. One failure is allowed per full thousand attempts."
+            },
+            {
+              "test": "budget(999,1) == -1",
+              "say": "Expected budget(999,1) to return -1. One failure is allowed per full thousand attempts."
+            },
+            {
+              "test": "budget(3000,4) == -1",
+              "say": "Expected budget(3000,4) to return -1. One failure is allowed per full thousand attempts."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why count a correct sold-out response as healthy?",
+        "options": [
+          "The service decided correctly",
+          "All sold-out events are purchases"
+        ],
+        "right": 0,
+        "why": "Availability measures the promise you define."
+      },
+      {
+        "ask": "A budget is negative. What does that mean?",
+        "options": [
+          "The window exceeded its allowed failures",
+          "There were no eligible events"
+        ],
+        "right": 0,
+        "why": "Subtracting consumed failures exposes overspend."
+      }
+    ],
+    "project": "Write an objective, a counter definition and an alert runbook for a seat hold. Identify the dashboard owner.",
+    "twist": "A release returns fast HTTP success responses with incorrect inventory decisions.",
+    "example": "Add an end-to-end correctness check and reconcile sold and held totals. Pause rollout when the invariant fails, even if transport metrics look healthy.",
+    "explain": "Which product failure could a green dashboard hide?"
+  },
+  {
+    "n": 23,
+    "title": "Review a risky AI-generated patch",
+    "path": [
+      "Proposed change",
+      "Regression test",
+      "Canary"
+    ],
+    "topics": [
+      {
+        "name": "Read the diff",
+        "text": "A generated optimization moves confirmation email before the booking commit. A fast demo looks convincing. State the invariant first, then walk every new side effect through a failed write.",
+        "example": "A reviewer sees code that calls send_email before committing a reservation.",
+        "q": {
+          "ask": "What counterexample disproves the patch?",
+          "options": [
+            "Email succeeds and the transaction rolls back",
+            "A successful happy path"
+          ],
+          "right": 0,
+          "why": "A single plausible bad trace can invalidate an optimization."
+        }
+      },
+      {
+        "name": "Regression tests",
+        "text": "Inject a failed commit and assert no confirmation was published. Then test success and redelivery. Prove the test fails against the original defect before relying on a green run.",
+        "example": "A forced commit failure now leaves one email and zero bookings.",
+        "q": {
+          "ask": "What is a useful negative assertion?",
+          "options": [
+            "No email for a rolled-back booking",
+            "A mocked function exists"
+          ],
+          "right": 0,
+          "why": "Check externally visible behavior. A test that always passes cannot detect regression."
+        }
+      },
+      {
+        "name": "Canaries",
+        "text": "Release to a small, representative cohort. Compare against a concurrent control on similar traffic. Define minimum sample size and stop criteria. Rare correctness violations can warrant immediate shutdown.",
+        "example": "Move publication behind the durable boundary. The same injected failure should send zero emails.",
+        "q": {
+          "ask": "What should trigger a stop despite lower latency?",
+          "options": [
+            "A confirmed duplicate sale",
+            "A shorter queue"
+          ],
+          "right": 0,
+          "why": "Correctness limits take priority over a speed improvement."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "release.py",
+      "runLabel": "Run checks",
+      "title": "Repair release()",
+      "text": "Return 'stop' for any duplicate or error rate above 2%, 'wait' below 100 samples and 'expand' otherwise. Assume valid counts. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def release(samples, errors, duplicates):\n    return 'expand' if samples >= 100 else 'wait'\n",
+      "answer": "def release(samples, errors, duplicates):\n    return 'stop' if duplicates or errors*100 > samples*2 else 'wait' if samples < 100 else 'expand'\n",
+      "mode": "script",
+      "hints": [
+        "Compare integer products to avoid dividing by zero.",
+        "Trace release(100,2,0) by hand. Its result should be 'expand'.",
+        "Check externally visible behavior. A test that always passes cannot detect regression."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "release(100,2,0) == 'expand'",
+              "say": "Expected release(100,2,0) to return 'expand'. Compare integer products to avoid dividing by zero."
+            },
+            {
+              "test": "release(100,3,0) == 'stop'",
+              "say": "Expected release(100,3,0) to return 'stop'. Compare integer products to avoid dividing by zero."
+            },
+            {
+              "test": "release(1,0,1) == 'stop'",
+              "say": "Expected release(1,0,1) to return 'stop'. Compare integer products to avoid dividing by zero."
+            },
+            {
+              "test": "release(0,0,0) == 'wait'",
+              "say": "Expected release(0,0,0) to return 'wait'. Compare integer products to avoid dividing by zero."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why compare concurrent cohorts?",
+        "options": [
+          "Control for changes in incoming traffic",
+          "Guarantee the release is correct"
+        ],
+        "right": 0,
+        "why": "Comparable cohorts reduce some confounding factors."
+      },
+      {
+        "ask": "What does a test that passes on the faulty version establish?",
+        "options": [
+          "It misses that defect",
+          "The defect was impossible"
+        ],
+        "right": 0,
+        "why": "Demonstrate the failing case before accepting the fix."
+      }
+    ],
+    "project": "Write a review comment with a failing trace and an alternative implementation. Use an AI assistant if available, then verify its proposed change independently.",
+    "twist": "The new build is faster and its unit tests pass, but one canary email has no booking.",
+    "example": "Pause rollout. Correlate the email and database commit using the booking ID. Restore post-commit dispatch through the outbox and add a failure-injection test.",
+    "explain": "Which evidence would make you reverse your initial approval?"
+  },
+  {
+    "n": 24,
+    "title": "Run a booking incident review",
+    "path": [
+      "Alert",
+      "Mitigation",
+      "Verification"
+    ],
+    "topics": [
+      {
+        "name": "Triage",
+        "text": "After deployment, hold errors rise from 0.2% to 8%. Check when the change began, affected cohorts and a representative trace. Separate observed facts from hypotheses in the incident log.",
+        "example": "At 10:02 only the canary reports errors. A trace points to an incompatible worker.",
+        "q": {
+          "ask": "Which observation narrows the cause?",
+          "options": [
+            "Only new-version requests fail",
+            "A developer suspects DNS"
+          ],
+          "right": 0,
+          "why": "A version split is evidence worth testing, though it does not prove causation."
+        }
+      },
+      {
+        "name": "Mitigation",
+        "text": "Reduce impact before completing the investigation. Disable a risky feature or route back to the previous version if it can read the new schema. Freeze unrelated releases and assign a communications owner.",
+        "example": "Pause the affected path and restore a compatible reader. Watch the old work drain.",
+        "q": {
+          "ask": "What can make rollback unsafe?",
+          "options": [
+            "The old version cannot read new records",
+            "The old build is already available"
+          ],
+          "right": 0,
+          "why": "A code rollback does not reverse durable writes. Plan compatibility in advance."
+        }
+      },
+      {
+        "name": "Recovery",
+        "text": "Watch eligible request success, queued work and inventory reconciliation. A normal error rate alone can hide abandoned holds. Record duration, impact, cause, contributing conditions and owned actions.",
+        "example": "Check stock against the ledger. Assign a migration compatibility test before resuming rollout.",
+        "q": {
+          "ask": "What closes the data-recovery question?",
+          "options": [
+            "Matching ledger and inventory totals",
+            "The alert becoming silent"
+          ],
+          "right": 0,
+          "why": "Check side effects created during the incident even after traffic recovers."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "recovered.py",
+      "runLabel": "Run checks",
+      "title": "Repair recovered()",
+      "text": "Return True only when errors are below 1%, fewer than 50 messages remain and inventory drift is zero. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def recovered(error_pct, backlog, drift):\n    return error_pct < 1\n",
+      "answer": "def recovered(error_pct, backlog, drift):\n    return error_pct < 1 and backlog < 50 and drift == 0\n",
+      "mode": "script",
+      "hints": [
+        "Every recovery criterion must hold.",
+        "Trace recovered(0.2,20,0) by hand. Its result should be True.",
+        "A code rollback does not reverse durable writes. Plan compatibility in advance."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "recovered(0.2,20,0) == True",
+              "say": "Expected recovered(0.2,20,0) to return True. Every recovery criterion must hold."
+            },
+            {
+              "test": "recovered(0.2,50,0) == False",
+              "say": "Expected recovered(0.2,50,0) to return False. Every recovery criterion must hold."
+            },
+            {
+              "test": "recovered(0.1,0,1) == False",
+              "say": "Expected recovered(0.1,0,1) to return False. Every recovery criterion must hold."
+            },
+            {
+              "test": "recovered(1,0,0) == False",
+              "say": "Expected recovered(1,0,0) to return False. Every recovery criterion must hold."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What belongs in the first status update?",
+        "options": [
+          "Known impact, mitigation and next update time",
+          "An unverified root cause"
+        ],
+        "right": 0,
+        "why": "Facts can guide action before the investigation ends."
+      },
+      {
+        "ask": "How should prevention work be tracked?",
+        "options": [
+          "With an owner and verifiable outcome",
+          "As a general promise to be careful"
+        ],
+        "right": 0,
+        "why": "A repeatable test makes prevention observable."
+      }
+    ],
+    "project": "Prepare a one-page incident report and a five-minute status update. Include your booking project’s race test, latency comparison and rollback condition.",
+    "twist": "The original release added a column whose values older workers cannot interpret.",
+    "example": "Pause the new write path and deploy a compatible reader or forward fix. Verify serving metrics and audit affected rows. Assign a compatibility test with an owner and review date.",
+    "explain": "How would you explain the incident to a customer without speculating about its cause?"
+  },
+  {
+    "n": 25,
+    "title": "Set boundaries for a shared AI tutor",
+    "path": [
+      "Learner",
+      "Retrieval service",
+      "Evidence"
+    ],
+    "topics": [
+      {
+        "name": "User promise",
+        "text": "Two learners upload documents with the same title. Each expects an answer grounded in their own material. Write a rule that covers every output channel, including citations, snippets and saved answer history.",
+        "example": "Learner A requests “Week 3 notes”. Two users have uploaded a file with that title.",
+        "q": {
+          "ask": "What identifies the permitted document?",
+          "options": [
+            "An authorized document ID and version",
+            "A matching filename"
+          ],
+          "right": 0,
+          "why": "A filename describes content but says nothing about ownership."
+        }
+      },
+      {
+        "name": "Retrieval",
+        "text": "Derive the learner identity from the authenticated session. Restrict the search to accessible sources before ranking. Recheck access to selected passages before sending them to a model. A model cannot be the permission boundary.",
+        "example": "The search service restricts candidates to A’s authorized document IDs before ranking.",
+        "q": {
+          "ask": "Where does the permission filter belong?",
+          "options": [
+            "In the trusted retrieval path",
+            "Only in the final prompt"
+          ],
+          "right": 0,
+          "why": "Once text enters a model request it has already crossed the boundary. Filter first."
+        }
+      },
+      {
+        "name": "Abstention",
+        "text": "An answer can sound confident with weak evidence. Define which claims need a citation, which sources are current and what to show when support is insufficient. Measure both unsupported answers and unnecessary refusals.",
+        "example": "The answer links to A’s version. If it lacks support, show what additional source is needed.",
+        "q": {
+          "ask": "What should happen with no authorized evidence?",
+          "options": [
+            "Explain the limitation and request a source",
+            "Invent the most likely answer"
+          ],
+          "right": 0,
+          "why": "A useful refusal says what evidence would make an answer possible."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "allowed.py",
+      "runLabel": "Run checks",
+      "title": "Repair allowed()",
+      "text": "Return up to k authorized document IDs in rank order. The ranked list contains unique IDs and k is nonnegative. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def allowed(ranked, grants, k):\n    return ranked[:k]\n",
+      "answer": "def allowed(ranked, grants, k):\n    return [doc for doc in ranked if doc in grants][:k]\n",
+      "mode": "script",
+      "hints": [
+        "Filter by membership before limiting the result.",
+        "Trace allowed([3,1,2],{1,2},1) by hand. Its result should be [1].",
+        "Once text enters a model request it has already crossed the boundary. Filter first."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "allowed([3,1,2],{1,2},1) == [1]",
+              "say": "Expected allowed([3,1,2],{1,2},1) to return [1]. Filter by membership before limiting the result."
+            },
+            {
+              "test": "allowed([1],set(),1) == []",
+              "say": "Expected allowed([1],set(),1) to return []. Filter by membership before limiting the result."
+            },
+            {
+              "test": "allowed([2],{2},0) == []",
+              "say": "Expected allowed([2],{2},0) to return []. Filter by membership before limiting the result."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Why filter before taking the top results?",
+        "options": [
+          "Unauthorized candidates can displace useful allowed ones",
+          "It guarantees factual answers"
+        ],
+        "right": 0,
+        "why": "Filtering after a small top-k can leave an empty result even when relevant allowed sources exist."
+      },
+      {
+        "ask": "What should an abstention tell the learner?",
+        "options": [
+          "What evidence is missing",
+          "A guessed citation"
+        ],
+        "right": 0,
+        "why": "The learner needs a path to recover."
+      }
+    ],
+    "project": "Draw the tutor trust boundary. Mark which component checks the user, source version and citation on every request.",
+    "twist": "A public handbook and a private note share the same title and nearly identical wording.",
+    "example": "Use stable document IDs and versions in the index and citation payload. Limit the search by grants, validate selected passages, and abstain when no allowed document supports the answer.",
+    "explain": "Which checks must happen before any text reaches the model?"
+  },
+  {
+    "n": 26,
+    "title": "Evaluate retrieval with counterexamples",
+    "path": [
+      "Test set",
+      "Top results",
+      "Scoring"
+    ],
+    "topics": [
+      {
+        "name": "Ground truth",
+        "text": "Create a small labeled set with query, learner, acceptable source IDs and expected abstention. Include confusing titles, changed documents and unanswerable requests. Keep a separate set for final comparison.",
+        "example": "A labeled request requires passages 1, 2, 3 and 4.",
+        "q": {
+          "ask": "Why hold out some questions?",
+          "options": [
+            "To check whether tuning transfers",
+            "To increase training accuracy"
+          ],
+          "right": 0,
+          "why": "Repeated tuning against evaluation examples can reward memorization."
+        }
+      },
+      {
+        "name": "Recall",
+        "text": "If a question needs four passages and retrieval returns three relevant passages plus two irrelevant ones, recall is 3/4 and precision is 3/5. Count distinct IDs to avoid inflated scores from duplicates.",
+        "example": "The system returns 1, 2, 3, 8 and 9. Three of the five are relevant.",
+        "q": {
+          "ask": "Which metric captures missing required evidence?",
+          "options": [
+            "Recall",
+            "Precision alone"
+          ],
+          "right": 0,
+          "why": "Recall divides by the size of the required set. Precision describes purity of returned results."
+        }
+      },
+      {
+        "name": "Safety gates",
+        "text": "An average quality score can hide a single cross-learner result. Track access violations as a separate release gate. Inspect unsupported citations manually on a sample rather than trusting fluent output.",
+        "example": "Precision is 60% and recall is 75%. Any unauthorized passage fails a separate check.",
+        "q": {
+          "ask": "Can a high recall score compensate for a private document leak?",
+          "options": [
+            "No, block the release",
+            "Yes, average the two numbers"
+          ],
+          "right": 0,
+          "why": "Different failure severities need different acceptance rules."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "recall.py",
+      "runLabel": "Run checks",
+      "title": "Repair recall()",
+      "text": "Return distinct required IDs retrieved divided by the required count. Return None when the requirement set is empty. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def recall(required, found):\n    return len(found)/max(1,len(required))\n",
+      "answer": "def recall(required, found):\n    return len(set(required).intersection(found))/len(set(required)) if required else None\n",
+      "mode": "script",
+      "hints": [
+        "Use a set intersection and handle no-answer examples separately.",
+        "Trace recall([1,2,3,4],[1,2,2,3,9]) by hand. Its result should be 0.75.",
+        "Recall divides by the size of the required set. Precision describes purity of returned results."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "recall([1,2,3,4],[1,2,2,3,9]) == 0.75",
+              "say": "Expected recall([1,2,3,4],[1,2,2,3,9]) to return 0.75. Use a set intersection and handle no-answer examples separately."
+            },
+            {
+              "test": "recall([],[1]) == None",
+              "say": "Expected recall([],[1]) to return None. Use a set intersection and handle no-answer examples separately."
+            },
+            {
+              "test": "recall([1],[2]) == 0",
+              "say": "Expected recall([1],[2]) to return 0. Use a set intersection and handle no-answer examples separately."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Three relevant results among five returned give what precision?",
+        "options": [
+          "60%",
+          "75%"
+        ],
+        "right": 0,
+        "why": "Precision divides relevant returned documents by all returned documents."
+      },
+      {
+        "ask": "What happens to repeated copies of one passage in recall?",
+        "options": [
+          "Count that passage once",
+          "Count every copy"
+        ],
+        "right": 0,
+        "why": "Duplicates cannot satisfy additional evidence requirements."
+      }
+    ],
+    "project": "Write six labeled examples covering two learners, two ambiguous titles, a changed source and an unanswerable question. Calculate one recall score by hand.",
+    "twist": "A retrieval change improves average recall but returns a restricted snippet once.",
+    "example": "Block the release, isolate the affected path and add the case to a permanent permission suite. Evaluate answerable and unanswerable cases separately so an empty required set never silently scores as perfect.",
+    "explain": "Why can retrieving every document make one metric look excellent?"
+  },
+  {
+    "n": 27,
+    "title": "Handle revoked document access",
+    "path": [
+      "Permission change",
+      "Cached answer",
+      "Response gate"
+    ],
+    "topics": [
+      {
+        "name": "Cache keys",
+        "text": "A cached answer may contain text from a source that is no longer visible. Include the learner or permission scope, document versions and a permission generation in cache identity. A query string alone is insufficient.",
+        "example": "A response starts using permission generation 8.",
+        "q": {
+          "ask": "Why can identical questions need different cache entries?",
+          "options": [
+            "Their allowed evidence differs",
+            "Every token always costs the same"
+          ],
+          "right": 0,
+          "why": "Sharing text across unlike permission sets can expose private information."
+        }
+      },
+      {
+        "name": "Invalidation",
+        "text": "Increment a permission revision when access changes. Read the current revision from an authoritative source before reusing a response. Deleting cache entries helps reclaim space, but delivery delays mean deletion alone cannot enforce immediate revocation.",
+        "example": "While the model runs, the grant is removed and the server advances to generation 9.",
+        "q": {
+          "ask": "What makes an old entry unusable immediately after the revision is observed?",
+          "options": [
+            "A version mismatch",
+            "Waiting for tomorrow’s cleanup"
+          ],
+          "right": 0,
+          "why": "An old result must fail the access check even if it still exists physically."
+        }
+      },
+      {
+        "name": "In flight",
+        "text": "A request starts with revision 8. During generation the learner loses access and the revision becomes 9. Recheck just before delivery. Streaming cannot recall bytes already sent, so define a policy for very sensitive content.",
+        "example": "An output check observes the mismatch and withholds the buffered answer. A new search must use current grants.",
+        "q": {
+          "ask": "How can you check the entire answer before disclosure?",
+          "options": [
+            "Buffer it until validation completes",
+            "Send it first and remove it later"
+          ],
+          "right": 0,
+          "why": "Buffering trades first-token speed for a final decision before release."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "reuse.py",
+      "runLabel": "Run checks",
+      "title": "Repair reuse()",
+      "text": "Return True only for the same learner, current revision and an active grant. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def reuse(owner, viewer, cached_rev, live_rev, permitted):\n    return owner == viewer\n",
+      "answer": "def reuse(owner, viewer, cached_rev, live_rev, permitted):\n    return owner == viewer and cached_rev == live_rev and permitted\n",
+      "mode": "script",
+      "hints": [
+        "Every condition must hold, including the grant.",
+        "Trace reuse('a','a',3,3,True) by hand. Its result should be True.",
+        "An old result must fail the access check even if it still exists physically."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "reuse('a','a',3,3,True) == True",
+              "say": "Expected reuse('a','a',3,3,True) to return True. Every condition must hold, including the grant."
+            },
+            {
+              "test": "reuse('a','b',3,3,True) == False",
+              "say": "Expected reuse('a','b',3,3,True) to return False. Every condition must hold, including the grant."
+            },
+            {
+              "test": "reuse('a','a',3,4,True) == False",
+              "say": "Expected reuse('a','a',3,4,True) to return False. Every condition must hold, including the grant."
+            },
+            {
+              "test": "reuse('a','a',3,3,False) == False",
+              "say": "Expected reuse('a','a',3,3,False) to return False. Every condition must hold, including the grant."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What should happen if the required grant cannot be verified?",
+        "options": [
+          "Withhold protected content",
+          "Serve a private cached answer anyway"
+        ],
+        "right": 0,
+        "why": "An unverified access decision cannot establish permission."
+      },
+      {
+        "ask": "Why include source versions in cache identity?",
+        "options": [
+          "A revised document may invalidate prior answers",
+          "To shorten embedding vectors"
+        ],
+        "right": 0,
+        "why": "A permission check alone cannot ensure freshness."
+      }
+    ],
+    "project": "Trace a revocation through search, answer cache, generation and delivered history. Define the instant after which no new response may be issued.",
+    "twist": "A model is halfway through a response when the permission changes.",
+    "example": "Bind requests to a permission revision. Revalidate before sending buffered output and suppress stale answers. For streams, stop future chunks on notification and document the remaining race window. Restrict subsequent history reads.",
+    "explain": "What consistency promise is feasible for content already sent to a phone?"
+  },
+  {
+    "n": 28,
+    "title": "Budget the tutor’s response time",
+    "path": [
+      "Retrieval",
+      "Generation",
+      "Validation"
+    ],
+    "topics": [
+      {
+        "name": "Critical path",
+        "text": "For independent searches taking 90 ms and 160 ms, parallel execution costs approximately the slower branch plus coordination. A 600 ms generation and 40 ms citation check then give roughly 800 ms overall.",
+        "example": "Two independent searches start at time zero. One completes at 90 ms and one at 160 ms.",
+        "q": {
+          "ask": "Which search determines the wait if both must finish?",
+          "options": [
+            "The 160 ms search",
+            "The sum of both searches"
+          ],
+          "right": 0,
+          "why": "Only independent work can overlap. Sequential dependencies still add."
+        }
+      },
+      {
+        "name": "Deadlines",
+        "text": "A two-second request budget has 300 ms left after retrieval and queueing consume 1.7 seconds. A new one-second model call will probably miss the deadline. Pass the remaining time to dependencies and reserve time for returning a result.",
+        "example": "Generation waits for both, then takes 600 ms. At 760 ms the answer is still unverified.",
+        "q": {
+          "ask": "What should a retry inherit?",
+          "options": [
+            "The remaining request budget",
+            "A fresh two-second allowance"
+          ],
+          "right": 0,
+          "why": "Resetting each timeout can multiply user-visible latency."
+        }
+      },
+      {
+        "name": "Measurements",
+        "text": "Measure time to first useful content and time to a complete supported answer separately. A spinner does not count as useful content. Percentiles from separate stages cannot simply be added to obtain the end-to-end p95.",
+        "example": "Forty milliseconds of validation bring total time to 800 ms, ignoring other overhead.",
+        "q": {
+          "ask": "How should you measure end-to-end p95?",
+          "options": [
+            "From complete request durations",
+            "By summing each stage’s p95"
+          ],
+          "right": 0,
+          "why": "Slow stages can occur on different requests. Correlated traces preserve their actual combinations."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "elapsed.py",
+      "runLabel": "Run checks",
+      "title": "Repair elapsed()",
+      "text": "Both searches run in parallel. Generation starts after both, then validation runs. Return total milliseconds ignoring overhead. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def elapsed(search_a, search_b, model, verify):\n    return search_a + search_b + model + verify\n",
+      "answer": "def elapsed(search_a, search_b, model, verify):\n    return max(search_a, search_b) + model + verify\n",
+      "mode": "script",
+      "hints": [
+        "Only the two searches overlap.",
+        "Trace elapsed(90,160,600,40) by hand. Its result should be 800.",
+        "Resetting each timeout can multiply user-visible latency."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "elapsed(90,160,600,40) == 800",
+              "say": "Expected elapsed(90,160,600,40) to return 800. Only the two searches overlap."
+            },
+            {
+              "test": "elapsed(200,50,100,10) == 310",
+              "say": "Expected elapsed(200,50,100,10) to return 310. Only the two searches overlap."
+            },
+            {
+              "test": "elapsed(0,0,60,20) == 80",
+              "say": "Expected elapsed(0,0,60,20) to return 80. Only the two searches overlap."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Two dependent calls take 120 ms and 80 ms. What is their combined time?",
+        "options": [
+          "200 ms",
+          "120 ms"
+        ],
+        "right": 0,
+        "why": "The second cannot start until the first finishes."
+      },
+      {
+        "ask": "What should drive a downstream timeout?",
+        "options": [
+          "Remaining time minus response overhead",
+          "The largest vendor timeout allowed"
+        ],
+        "right": 0,
+        "why": "The caller owns the overall promise."
+      }
+    ],
+    "project": "Allocate a two-second end-to-end budget. Mark parallel branches and give one cancellation rule for each downstream call.",
+    "twist": "The premium model reports a queue time above the remaining deadline.",
+    "example": "Skip the doomed call. If verified passages are already available, return source links with a clear degraded-state message. Record that separately from fully answered questions.",
+    "explain": "What could improve first-token latency while making completion slower?"
+  },
+  {
+    "n": 29,
+    "title": "Compare cost per useful answer",
+    "path": [
+      "Prompt set",
+      "Model routes",
+      "Scorecard"
+    ],
+    "topics": [
+      {
+        "name": "Denominator",
+        "text": "A cheap model costs $4 for 20 requests and produces 10 accepted answers. A stronger route costs $6 and produces 18. The cost per accepted answer is $0.40 versus about $0.33. Include spend on failed attempts.",
+        "example": "Route A spends $4 and answers ten prompts acceptably.",
+        "q": {
+          "ask": "Which route costs less per accepted answer?",
+          "options": [
+            "The $6 route",
+            "The $4 route"
+          ],
+          "right": 0,
+          "why": "A smaller bill can buy fewer useful outcomes. Define acceptance before comparing."
+        }
+      },
+      {
+        "name": "Paired tests",
+        "text": "Run the same 20 prompts through both routes with a fixed document snapshot. Compare per-question outcomes and record disagreements. Include retrieval and retry costs. Repeated calls to the same prompt are not independent new questions.",
+        "example": "Route B spends $6 and passes eighteen prompts. Review failed examples under the same rubric.",
+        "q": {
+          "ask": "What does a paired comparison control?",
+          "options": [
+            "The mix of input difficulty",
+            "All future traffic changes"
+          ],
+          "right": 0,
+          "why": "Holding inputs constant makes route differences easier to inspect."
+        }
+      },
+      {
+        "name": "Uncertainty",
+        "text": "One changed result moves a 20-question success rate by five percentage points. Treat small improvements as tentative. Examine which categories changed and expand the sample before broad deployment.",
+        "example": "A costs 40 cents per accepted answer. B costs about 33 cents. Inspect category failures before choosing.",
+        "q": {
+          "ask": "What does 19 successes out of 20 establish?",
+          "options": [
+            "95% on this sample",
+            "A guaranteed 95% in production"
+          ],
+          "right": 0,
+          "why": "A sample describes what you observed. Distribution shifts can change the result."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "unit_cost.py",
+      "runLabel": "Run checks",
+      "title": "Repair unit_cost()",
+      "text": "Costs include every call, including retries. Return spend per accepted answer or None when no answer passed. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def unit_cost(costs, accepted):\n    return sum(costs)/len(costs)\n",
+      "answer": "def unit_cost(costs, accepted):\n    return sum(costs)/accepted if accepted else None\n",
+      "mode": "script",
+      "hints": [
+        "Count accepted outcomes instead of provider calls.",
+        "Trace unit_cost([2,1,1],2) by hand. Its result should be 2.",
+        "Holding inputs constant makes route differences easier to inspect."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "unit_cost([2,1,1],2) == 2",
+              "say": "Expected unit_cost([2,1,1],2) to return 2. Count accepted outcomes instead of provider calls."
+            },
+            {
+              "test": "unit_cost([3,3],18) == 0.3333333333333333",
+              "say": "Expected unit_cost([3,3],18) to return 0.3333333333333333. Count accepted outcomes instead of provider calls."
+            },
+            {
+              "test": "unit_cost([1],0) == None",
+              "say": "Expected unit_cost([1],0) to return None. Count accepted outcomes instead of provider calls."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What cost belongs in the numerator?",
+        "options": [
+          "All attempts including failed retries",
+          "Only the accepted call"
+        ],
+        "right": 0,
+        "why": "The system pays for unsuccessful work too."
+      },
+      {
+        "ask": "One success changes a 20-case rate by how many percentage points?",
+        "options": [
+          "Five",
+          "One"
+        ],
+        "right": 0,
+        "why": "Each sample is one twentieth of the total."
+      }
+    ],
+    "project": "Create a paired scorecard for 20 prompts with cost, latency, evidence quality and outcome. Label invented values as a simulation.",
+    "twist": "A cheaper route fails only on the most important permission-sensitive questions.",
+    "example": "Keep permission failures as a separate gate. Compare acceptable routes on spend per successful task and latency. Add more examples from the weak category before changing the default.",
+    "explain": "Why can a low average token price mislead a model-routing decision?"
+  },
+  {
+    "n": 30,
+    "title": "Design a graceful fallback",
+    "path": [
+      "Router",
+      "Fallback",
+      "Recovery probe"
+    ],
+    "topics": [
+      {
+        "name": "Circuit breaker",
+        "text": "Repeated slow calls occupy workers. A circuit breaker temporarily stops calling a failing dependency. After a cooldown, allow a small number of probes to test recovery. Count failures over a defined window.",
+        "example": "A model error spike opens the circuit. New requests skip the failing provider.",
+        "q": {
+          "ask": "Why limit recovery probes?",
+          "options": [
+            "To avoid overwhelming a recovering service",
+            "To make the outage permanent"
+          ],
+          "right": 0,
+          "why": "Immediately restoring full traffic can recreate the failure."
+        }
+      },
+      {
+        "name": "Fallback quality",
+        "text": "A cheaper model may have a different quality envelope. Route only eligible tasks with current authorized evidence. If no safe answer is available, show verified sources or abstain explicitly.",
+        "example": "One question has approved fallback coverage. Another can only receive verified source links.",
+        "q": {
+          "ask": "What is safer than an ungrounded fallback answer?",
+          "options": [
+            "An authorized source-only response",
+            "An invented summary"
+          ],
+          "right": 0,
+          "why": "A degraded response must still preserve the original access and evidence rules."
+        }
+      },
+      {
+        "name": "Recovery",
+        "text": "Measure fallback volume, user success, cost and quality separately. Ramp the primary route back in stages. An aggregate latency graph can improve merely because fewer users receive a complete response.",
+        "example": "After cooldown, limited probes succeed. Gradually restore traffic and monitor quality as well as speed.",
+        "q": {
+          "ask": "What must accompany improved latency?",
+          "options": [
+            "The fraction of tasks successfully answered",
+            "Only the number of model calls"
+          ],
+          "right": 0,
+          "why": "A fast failure is still a failure for the learner."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "route.py",
+      "runLabel": "Run checks",
+      "title": "Repair route()",
+      "text": "Return 'abstain' without evidence. Otherwise choose 'primary' when healthy, then 'fallback' if approved, else 'sources'. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def route(evidence, healthy, fallback_ok):\n    return 'primary' if healthy else 'fallback'\n",
+      "answer": "def route(evidence, healthy, fallback_ok):\n    return 'abstain' if not evidence else 'primary' if healthy else 'fallback' if fallback_ok else 'sources'\n",
+      "mode": "script",
+      "hints": [
+        "Guard evidence before considering model health.",
+        "Trace route(False,True,True) by hand. Its result should be 'abstain'.",
+        "A degraded response must still preserve the original access and evidence rules."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "route(False,True,True) == 'abstain'",
+              "say": "Expected route(False,True,True) to return 'abstain'. Guard evidence before considering model health."
+            },
+            {
+              "test": "route(True,True,False) == 'primary'",
+              "say": "Expected route(True,True,False) to return 'primary'. Guard evidence before considering model health."
+            },
+            {
+              "test": "route(True,False,True) == 'fallback'",
+              "say": "Expected route(True,False,True) to return 'fallback'. Guard evidence before considering model health."
+            },
+            {
+              "test": "route(True,False,False) == 'sources'",
+              "say": "Expected route(True,False,False) to return 'sources'. Guard evidence before considering model health."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which dependency should still be checked on fallback?",
+        "options": [
+          "Access to the current evidence",
+          "Only the model’s price"
+        ],
+        "right": 0,
+        "why": "A degraded route is still responsible for permissions."
+      },
+      {
+        "ask": "What happens in a half-open breaker?",
+        "options": [
+          "A limited trial of recovery calls",
+          "Unlimited retries immediately"
+        ],
+        "right": 0,
+        "why": "Controlled probes test whether normal traffic can resume."
+      }
+    ],
+    "project": "Draw the router state machine. Specify a failure threshold, cooldown, probe limit and quality gate for returning to normal.",
+    "twist": "A fallback doubles successful responses but drops citations for one document type.",
+    "example": "Disable fallback for that class and return authorized sources while investigating. Add a citation test for the class and re-enable gradually once passing.",
+    "explain": "How can you distinguish genuine recovery from a change in the traffic mix?"
+  },
+  {
+    "n": 31,
+    "title": "Read an unfamiliar codebase",
+    "path": [
+      "Entry point",
+      "Service",
+      "Persistence"
+    ],
+    "topics": [
+      {
+        "name": "Entry points",
+        "text": "Start with a single user action such as saving a tutor answer. Find its test, route, domain function and database write. Record the data shape at each boundary before reading unrelated modules.",
+        "example": "A save button calls the answer endpoint. A failing test describes the user-facing symptom.",
+        "q": {
+          "ask": "What gives a useful first map?",
+          "options": [
+            "One request traced end to end",
+            "Reading every file alphabetically"
+          ],
+          "right": 0,
+          "why": "A vertical trace gives context to the next file and exposes side effects quickly."
+        }
+      },
+      {
+        "name": "Dependencies",
+        "text": "Represent imports as a directed graph. To find callers affected by a changed helper, follow reverse edges. A visited set avoids infinite traversal when modules refer to each other.",
+        "example": "The endpoint calls a service that normalizes citations and then writes the answer.",
+        "q": {
+          "ask": "For A calling B, what does changing B potentially affect?",
+          "options": [
+            "A",
+            "Only modules called by B"
+          ],
+          "right": 0,
+          "why": "Consumers depend on the helper’s contract. Test those callers even if their files did not change."
+        }
+      },
+      {
+        "name": "Characterization",
+        "text": "A characterization test captures observable behavior before refactoring. It makes accidental changes visible. Separate behavior you want to preserve from a known defect that should receive a new failing test.",
+        "example": "Trace a second caller before editing the shared normalizer. Add a preservation test for that caller.",
+        "q": {
+          "ask": "What should a preservation test assert?",
+          "options": [
+            "A public outcome on a representative input",
+            "The exact number of private helper calls"
+          ],
+          "right": 0,
+          "why": "Overly specific tests obstruct harmless internal reorganization."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "callers.py",
+      "runLabel": "Run checks",
+      "title": "Repair callers()",
+      "text": "The dictionary maps modules to direct dependencies. Return the sorted names that directly depend on changed, excluding the module itself. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def callers(graph, changed):\n    return sorted(graph.get(changed, []))\n",
+      "answer": "def callers(graph, changed):\n    return sorted(k for k,v in graph.items() if changed in v and k != changed)\n",
+      "mode": "script",
+      "hints": [
+        "Inspect each module’s dependency list in reverse direction.",
+        "Trace callers({'ui':['api'],'api':['db']},'api') by hand. Its result should be ['ui'].",
+        "Consumers depend on the helper’s contract. Test those callers even if their files did not change."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "callers({'ui':['api'],'api':['db']},'api') == ['ui']",
+              "say": "Expected callers({'ui':['api'],'api':['db']},'api') to return ['ui']. Inspect each module’s dependency list in reverse direction."
+            },
+            {
+              "test": "callers({'b':['x'],'a':['x'],'x':['x']},'x') == ['a','b']",
+              "say": "Expected callers({'b':['x'],'a':['x'],'x':['x']},'x') to return ['a','b']. Inspect each module’s dependency list in reverse direction."
+            },
+            {
+              "test": "callers({},'z') == []",
+              "say": "Expected callers({},'z') to return []. Inspect each module’s dependency list in reverse direction."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "When tracing impact, what prevents repeated visits?",
+        "options": [
+          "A visited set",
+          "A longer recursive timeout"
+        ],
+        "right": 0,
+        "why": "Graphs can contain cycles."
+      },
+      {
+        "ask": "What makes a characterization test useful?",
+        "options": [
+          "It detects accidental behavior changes",
+          "It declares every current behavior correct"
+        ],
+        "right": 0,
+        "why": "Some existing behavior can still be a bug."
+      }
+    ],
+    "project": "Map a save-answer request across a small repository. Predict the affected files and write a test for existing behavior before any edit.",
+    "twist": "An AI tool suggests rewriting the shared persistence layer to add one optional field.",
+    "example": "Trace every caller. Add a backward-compatible field at the narrowest boundary and keep the shared contract stable. Compare the diff against your prediction and test a legacy caller.",
+    "explain": "Which unmodified module deserves a regression test and why?"
+  },
+  {
+    "n": 32,
+    "title": "Run a timed feature exercise",
+    "path": [
+      "Change request",
+      "Small patch",
+      "Evidence"
+    ],
+    "topics": [
+      {
+        "name": "Plan",
+        "text": "The feature is a recent-answers list with duplicates removed. Agree on whether recent means creation or last edit, the maximum length and whether missing records are skipped. Write two input-output examples before delegating.",
+        "example": "A learner views A, then B, then A. The list limit is two.",
+        "q": {
+          "ask": "What resolves ambiguity about repeated items?",
+          "options": [
+            "An explicit example showing expected order",
+            "A framework recommendation"
+          ],
+          "right": 0,
+          "why": "A sample such as A, B, A forces a choice between first and latest occurrence."
+        }
+      },
+      {
+        "name": "Review",
+        "text": "A generated solution uses a set and returns arbitrary order. It looks concise and passes tests with unique items. Add a nonadjacent duplicate and a limit that forces eviction. Run the test on the old and new implementations.",
+        "example": "Scan backward. The latest A enters first, followed by B. Skip the earlier A.",
+        "q": {
+          "ask": "What property did the set lose?",
+          "options": [
+            "Recency order",
+            "Membership checks"
+          ],
+          "right": 0,
+          "why": "Uniqueness and order are separate requirements. Preserving one cannot substitute for the other."
+        }
+      },
+      {
+        "name": "Timebox",
+        "text": "For a 60-minute session, spend 10 minutes understanding the repository, 30 implementing, 15 verifying and 5 demonstrating. If time slips, protect the core path and its tests. State what remains incomplete.",
+        "example": "Return [A, B]. With limit one return only A. A plain unordered set cannot express this requirement.",
+        "q": {
+          "ask": "Which scope cut preserves the core promise?",
+          "options": [
+            "Defer custom styling",
+            "Skip user isolation"
+          ],
+          "right": 0,
+          "why": "A visual enhancement can wait. Access boundaries are part of the feature’s correctness."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "recent.py",
+      "runLabel": "Run checks",
+      "title": "Repair recent()",
+      "text": "Events are oldest first. Return the most recent distinct IDs newest first up to a nonnegative limit. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def recent(ids, limit):\n    return list(dict.fromkeys(ids))[:limit]\n",
+      "answer": "def recent(ids, limit):\n    return list(dict.fromkeys(reversed(ids)))[:limit]\n",
+      "mode": "script",
+      "hints": [
+        "Reverse the events before keeping the first occurrence.",
+        "Trace recent(['A','B','A'],2) by hand. Its result should be ['A','B'].",
+        "Uniqueness and order are separate requirements. Preserving one cannot substitute for the other."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "recent(['A','B','A'],2) == ['A','B']",
+              "say": "Expected recent(['A','B','A'],2) to return ['A','B']. Reverse the events before keeping the first occurrence."
+            },
+            {
+              "test": "recent([1,2,1,3],2) == [3,1]",
+              "say": "Expected recent([1,2,1,3],2) to return [3,1]. Reverse the events before keeping the first occurrence."
+            },
+            {
+              "test": "recent([1],0) == []",
+              "say": "Expected recent([1],0) to return []. Reverse the events before keeping the first occurrence."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "How do you verify a proposed bug fix?",
+        "options": [
+          "Show a failing example before the change and a passing one afterward",
+          "Trust a confident summary"
+        ],
+        "right": 0,
+        "why": "The test must distinguish the two implementations."
+      },
+      {
+        "ask": "What is the first thing to clarify in a recent-items feature?",
+        "options": [
+          "What counts as recent",
+          "The color of the card"
+        ],
+        "right": 0,
+        "why": "Ordering changes both the query and expected output."
+      }
+    ],
+    "project": "Run the timed change in a local practice repository or use the Python editor as a small function exercise. Document one rejected suggestion and show the regression case.",
+    "twist": "The product owner adds a requirement to hide answers from revoked sources.",
+    "example": "Filter unauthorized results before counting toward the limit. Recheck permission before displaying snippets and test two people with identical recent IDs. Limit scope to the core list.",
+    "explain": "Which parts did you verify independently of your assistant?"
+  },
+  {
+    "n": 33,
+    "title": "Lead a technical project review",
+    "path": [
+      "Decision",
+      "Evidence",
+      "Demo"
+    ],
+    "topics": [
+      {
+        "name": "Decision record",
+        "text": "A useful decision record states the context, alternatives, chosen approach, consequences and a trigger for revisiting it. Write what was known at decision time. Avoid explaining every choice with hindsight.",
+        "example": "Team A wants instant push updates. Team B wants periodic polling.",
+        "q": {
+          "ask": "Which claim is testable?",
+          "options": [
+            "Revisit polling if it consumes half our read budget",
+            "Revisit when the system feels big"
+          ],
+          "right": 0,
+          "why": "A measurable threshold gives a future reviewer a reason to act."
+        }
+      },
+      {
+        "name": "Disagreement",
+        "text": "A teammate favors push updates. You favor polling. Compare both against the same freshness target, read load and operational budget. Agree on a small experiment and what outcome would change your view.",
+        "example": "Run the same traffic against both designs and record read load, delay and operating effort.",
+        "q": {
+          "ask": "Which evidence helps resolve the disagreement?",
+          "options": [
+            "Comparable tests under the same load",
+            "Which engineer has more seniority"
+          ],
+          "right": 0,
+          "why": "Shared criteria let both people change their minds without changing the goal."
+        }
+      },
+      {
+        "name": "Demo",
+        "text": "Open with the user’s problem. Show the working path, then a failure and its recovery. Name your contribution and limitations. Label estimates and simulated results honestly, especially when describing cost or latency.",
+        "example": "Recommend a route against the agreed thresholds. Specify what future measurement would reverse the decision.",
+        "q": {
+          "ask": "What makes a demo credible?",
+          "options": [
+            "A reproducible result and its limits",
+            "Only a polished success screen"
+          ],
+          "right": 0,
+          "why": "The interviewer can inspect why a decision worked and where it might stop working."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "choose.py",
+      "runLabel": "Run checks",
+      "title": "Repair choose()",
+      "text": "Each tuple is (name, latency_ms, cost). Return the cheapest eligible name within the inclusive latency limit, breaking ties alphabetically. Return None if none qualify. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def choose(options, limit):\n    return options[0][0]\n",
+      "answer": "def choose(options, limit):\n    return min(((cost,name) for name,ms,cost in options if ms <= limit), default=(0,None))[1]\n",
+      "mode": "script",
+      "hints": [
+        "Filter first and order by cost followed by name.",
+        "Trace choose([('a',200,1),('b',80,2)],100) by hand. Its result should be 'b'.",
+        "Shared criteria let both people change their minds without changing the goal."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "choose([('a',200,1),('b',80,2)],100) == 'b'",
+              "say": "Expected choose([('a',200,1),('b',80,2)],100) to return 'b'. Filter first and order by cost followed by name."
+            },
+            {
+              "test": "choose([('z',30,2),('a',40,2)],40) == 'a'",
+              "say": "Expected choose([('z',30,2),('a',40,2)],40) to return 'a'. Filter first and order by cost followed by name."
+            },
+            {
+              "test": "choose([('x',101,1)],100) == None",
+              "say": "Expected choose([('x',101,1)],100) to return None. Filter first and order by cost followed by name."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What is a reason to revisit a design?",
+        "options": [
+          "A documented assumption stopped holding",
+          "Another team uses a different tool"
+        ],
+        "right": 0,
+        "why": "Review conditions should connect to user or operational needs."
+      },
+      {
+        "ask": "How should synthetic results be presented?",
+        "options": [
+          "Explicitly labeled with setup and limits",
+          "As observed production traffic"
+        ],
+        "right": 0,
+        "why": "Readers need to know what the data actually supports."
+      }
+    ],
+    "project": "Record a five-minute walkthrough of your tutor or write a script. Include an alternative, a rejected AI suggestion and one measurable outcome.",
+    "twist": "An interviewer challenges your latency claim because your benchmark used only warm caches.",
+    "example": "Acknowledge the sample limit. Run cold and warm tests on the same prompts and publish both results. Explain how the estimated traffic mix changes the recommendation.",
+    "explain": "Describe a decision you changed after disagreement and what evidence moved you."
+  },
+  {
+    "n": 34,
+    "title": "Solve an independent coding round",
+    "path": [
+      "Events",
+      "Frequency map",
+      "Top results"
+    ],
+    "topics": [
+      {
+        "name": "Clarification",
+        "text": "Given a stream of lesson visits, return the k most frequently visited lesson IDs. Ask about ties, zero k, repeated events and whether all events fit in memory. Here each visit counts and ties use ascending numeric ID.",
+        "example": "Visits arrive in order 5, 2, 5, 2, 7, 7, 7.",
+        "q": {
+          "ask": "When IDs 5 and 2 tie, which appears first?",
+          "options": [
+            "2",
+            "5"
+          ],
+          "right": 0,
+          "why": "Tie-breaking is observable behavior. State it before selecting a data structure."
+        }
+      },
+      {
+        "name": "Algorithm",
+        "text": "Build a frequency dictionary in one pass. Sort distinct IDs by descending frequency and ascending ID. For n visits and u distinct IDs this costs expected O(n + u log u) time and O(u) working memory.",
+        "example": "The frequency map has three visits for 7 and two each for 2 and 5.",
+        "q": {
+          "ask": "What determines the number of items sorted?",
+          "options": [
+            "The number of distinct IDs",
+            "Every pair of visits"
+          ],
+          "right": 0,
+          "why": "Counting collapses repeated visits. Sorting a smaller collection often simplifies the solution."
+        }
+      },
+      {
+        "name": "Follow-up",
+        "text": "When k is small compared with u, keep a bounded heap of the best candidates. This reduces selection work to O(u log k) for k greater than one, plus ordering the winners. Exact counting still stores distinct keys.",
+        "example": "Sort by negative frequency then ID. For k = 2, return [7, 2].",
+        "q": {
+          "ask": "Does a bounded heap remove the frequency dictionary?",
+          "options": [
+            "No, exact counts are still required",
+            "Yes, all memory becomes constant"
+          ],
+          "right": 0,
+          "why": "Separating counting from selection clarifies what the optimization buys."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "top.py",
+      "runLabel": "Run checks",
+      "title": "Repair top()",
+      "text": "Return up to k integer IDs by descending visit count and ascending ID for ties. Use a counting pass. Assume k is nonnegative. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def top(visits, k):\n    return sorted(set(visits))[:k]\n",
+      "answer": "def top(visits, k):\n    from collections import Counter\n    counts = Counter(visits)\n    return sorted(counts, key=lambda x: (-counts[x], x))[:k]\n",
+      "mode": "script",
+      "hints": [
+        "Sort dictionary keys using the tuple of negative count and ID.",
+        "Trace top([5,2,5,2,7,7,7],2) by hand. Its result should be [7,2].",
+        "Counting collapses repeated visits. Sorting a smaller collection often simplifies the solution."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "top([5,2,5,2,7,7,7],2) == [7,2]",
+              "say": "Expected top([5,2,5,2,7,7,7],2) to return [7,2]. Sort dictionary keys using the tuple of negative count and ID."
+            },
+            {
+              "test": "top([],4) == []",
+              "say": "Expected top([],4) to return []. Sort dictionary keys using the tuple of negative count and ID."
+            },
+            {
+              "test": "top([3,3,1],0) == []",
+              "say": "Expected top([3,3,1],0) to return []. Sort dictionary keys using the tuple of negative count and ID."
+            },
+            {
+              "test": "top([9,1,9],5) == [9,1]",
+              "say": "Expected top([9,1,9],5) to return [9,1]. Sort dictionary keys using the tuple of negative count and ID."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "Which tuple sorts highest counts first and lowest IDs first?",
+        "options": [
+          "Negative count, then ID",
+          "Count, then negative ID"
+        ],
+        "right": 0,
+        "why": "Ascending tuple order compares the first field before the second."
+      },
+      {
+        "ask": "Why can a partition discard candidates below its local top ten?",
+        "options": [
+          "Ten IDs in that partition already outrank each one",
+          "Every partition has equal size"
+        ],
+        "right": 0,
+        "why": "The argument requires each ID to belong to one partition and identical tie rules."
+      }
+    ],
+    "project": "Use 45 minutes without assistance. Clarify the input, sketch a brute force baseline, implement the efficient version and test ties, empty input and oversized k.",
+    "twist": "The interviewer asks for the top ten from a million distinct IDs. Memory is too small for an exact in-memory count.",
+    "example": "Partition events by ID to disk, count one partition at a time and merge each partition’s top ten under the same total ordering. Discuss extra I/O and skew. If approximation is allowed, ask for an error budget.",
+    "explain": "What is the difference between reducing selection cost and reducing counting memory?"
+  },
+  {
+    "n": 35,
+    "title": "Design a webhook delivery service",
+    "path": [
+      "Producer",
+      "Durable queue",
+      "Subscriber"
+    ],
+    "topics": [
+      {
+        "name": "Scope",
+        "text": "A webhook sends an event to a subscribed endpoint. Clarify delivery guarantees, acceptable delay, ordering per subscriber and retention. Store an event ID and a separate delivery record for each destination.",
+        "example": "One event has four subscribers. Three acknowledge immediately.",
+        "q": {
+          "ask": "What identifies one logical delivery?",
+          "options": [
+            "Event plus subscription",
+            "The event ID alone"
+          ],
+          "right": 0,
+          "why": "One event may legitimately go to many subscribers. Their retry histories must be independent."
+        }
+      },
+      {
+        "name": "Capacity",
+        "text": "At 500 events per second and four subscribers per event, the baseline is 2,000 deliveries per second. If 10% require one additional attempt, budget 2,200 attempts per second on average. Account for bursts separately.",
+        "example": "Subscriber D times out. Retry only D with the same logical delivery key.",
+        "q": {
+          "ask": "What multiplies work before retries?",
+          "options": [
+            "Fan-out to subscribers",
+            "The character length of an ID"
+          ],
+          "right": 0,
+          "why": "The same accepted event can require multiple outbound deliveries."
+        }
+      },
+      {
+        "name": "Isolation",
+        "text": "A failing subscriber can absorb all worker slots. Apply per-destination concurrency limits, bounded retry schedules and fair dispatch. Quarantine repeatedly failing deliveries for later replay. A timeout leaves outcome uncertain.",
+        "example": "Five attempts cover four logical deliveries. No successful subscriber needs a replay.",
+        "q": {
+          "ask": "How should one failing subscriber affect healthy customers?",
+          "options": [
+            "Limit its share of workers",
+            "Block the global queue until it succeeds"
+          ],
+          "right": 0,
+          "why": "Independent delivery state allows other subscribers to progress. Preserve ordering only where required."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "fanout.py",
+      "runLabel": "Run checks",
+      "title": "Repair fanout()",
+      "text": "Return baseline delivery count plus the number of additional attempts. Retries is an absolute count. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def fanout(events, subscribers, retries):\n    return events + subscribers + retries\n",
+      "answer": "def fanout(events, subscribers, retries):\n    return events * subscribers + retries\n",
+      "mode": "script",
+      "hints": [
+        "Count all event and subscriber pairs first.",
+        "Trace fanout(500,4,200) by hand. Its result should be 2200.",
+        "The same accepted event can require multiple outbound deliveries."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "fanout(500,4,200) == 2200",
+              "say": "Expected fanout(500,4,200) to return 2200. Count all event and subscriber pairs first."
+            },
+            {
+              "test": "fanout(10,0,0) == 0",
+              "say": "Expected fanout(10,0,0) to return 0. Count all event and subscriber pairs first."
+            },
+            {
+              "test": "fanout(1,3,2) == 5",
+              "say": "Expected fanout(1,3,2) to return 5. Count all event and subscriber pairs first."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What should a retry reuse?",
+        "options": [
+          "The logical delivery identity",
+          "A different logical event every attempt"
+        ],
+        "right": 0,
+        "why": "The receiver needs a stable key to recognize duplicates."
+      },
+      {
+        "ask": "What is a cost of strict ordering?",
+        "options": [
+          "A failing earlier event can delay later ones",
+          "Automatic unlimited throughput"
+        ],
+        "right": 0,
+        "why": "Ordering couples progress within each ordered stream."
+      }
+    ],
+    "project": "Run a fresh 45-minute design round. Specify ingestion, storage, worker scheduling, delivery identity, retry policy and a failure dashboard. Draw the request and retry paths.",
+    "twist": "A large subscriber demands strict order while another wants maximum throughput. Your operations budget is cut in half.",
+    "example": "Partition strict work by subscription and serialize within the partition. Allow parallelism elsewhere. Use one shared worker fleet with per-subscriber limits. Explain the head-of-line blocking cost and explicit policy for poison events.",
+    "explain": "How would you defend at-least-once delivery to a client who asks for exactly once?"
+  },
+  {
+    "n": 36,
+    "title": "Defend your architecture and release decision",
+    "path": [
+      "Evidence",
+      "Release gate",
+      "Decision"
+    ],
+    "topics": [
+      {
+        "name": "Synthesis",
+        "text": "Present the tutor in one request trace. Name the user, source permissions, retrieval, model decision, citation check and observed outcome. Then remove a component and describe exactly what fails. This exposes unnecessary complexity.",
+        "example": "A candidate release passes 19 of 20 quality cases within cost and latency limits.",
+        "q": {
+          "ask": "What best justifies a component?",
+          "options": [
+            "A specific requirement it satisfies",
+            "Its popularity in diagrams"
+          ],
+          "right": 0,
+          "why": "If the design still meets all promises without it, consider deferring it."
+        }
+      },
+      {
+        "name": "Release criteria",
+        "text": "Define hard constraints before comparing alternatives. For this exercise require zero observed access violations, at least 90% supported answers, p95 at most two seconds and cost at most $0.05 per accepted answer. These are illustrative thresholds.",
+        "example": "A revoked-document test reveals one access violation despite that high average.",
+        "q": {
+          "ask": "Can lower cost compensate for an observed access violation?",
+          "options": [
+            "No, stop the release",
+            "Yes, if quality is high"
+          ],
+          "right": 0,
+          "why": "A safety gate is evaluated separately from optimization metrics. A clean test sample still needs monitoring."
+        }
+      },
+      {
+        "name": "Ownership",
+        "text": "Close with a staged rollout, an owner, a rollback threshold and your largest remaining uncertainty. Describe the incident or trade-off you learned most from. Use evidence from your own work and distinguish estimates from observations.",
+        "example": "Stop rollout. Fix the permission boundary, rerun the failed case and compare the full suite again.",
+        "q": {
+          "ask": "What is strong evidence of learning?",
+          "options": [
+            "A failed test that changed the design",
+            "Claiming the first design was perfect"
+          ],
+          "right": 0,
+          "why": "Explaining a correction demonstrates how you incorporate feedback under uncertainty."
+        }
+      }
+    ],
+    "exercise": {
+      "kind": "code",
+      "file": "ship.py",
+      "runLabel": "Run checks",
+      "title": "Repair ship()",
+      "text": "Return True only for zero leaks, quality at least 0.90, p95 at most 2000 ms and cost at most five cents. The starter has a logic error. Run it, inspect a failing case and correct the function.",
+      "starter": "def ship(leaks, quality, p95_ms, cents):\n    return quality >= 0.9\n",
+      "answer": "def ship(leaks, quality, p95_ms, cents):\n    return leaks == 0 and quality >= 0.9 and p95_ms <= 2000 and cents <= 5\n",
+      "mode": "script",
+      "hints": [
+        "Combine all four comparisons and include the boundary values.",
+        "Trace ship(0,0.9,2000,5) by hand. Its result should be True.",
+        "A safety gate is evaluated separately from optimization metrics. A clean test sample still needs monitoring."
+      ],
+      "runs": [
+        {
+          "checks": [
+            {
+              "test": "ship(0,0.9,2000,5) == True",
+              "say": "Expected ship(0,0.9,2000,5) to return True. Combine all four comparisons and include the boundary values."
+            },
+            {
+              "test": "ship(1,1,100,1) == False",
+              "say": "Expected ship(1,1,100,1) to return False. Combine all four comparisons and include the boundary values."
+            },
+            {
+              "test": "ship(0,0.89,100,1) == False",
+              "say": "Expected ship(0,0.89,100,1) to return False. Combine all four comparisons and include the boundary values."
+            },
+            {
+              "test": "ship(0,1,2001,1) == False",
+              "say": "Expected ship(0,1,2001,1) to return False. Combine all four comparisons and include the boundary values."
+            },
+            {
+              "test": "ship(0,1,100,6) == False",
+              "say": "Expected ship(0,1,100,6) to return False. Combine all four comparisons and include the boundary values."
+            }
+          ]
+        }
+      ]
+    },
+    "check": [
+      {
+        "ask": "What does a passing small evaluation justify?",
+        "options": [
+          "A bounded next experiment with monitoring",
+          "A guarantee of future correctness"
+        ],
+        "right": 0,
+        "why": "A finite sample leaves untested situations."
+      },
+      {
+        "ask": "How should a project defense end?",
+        "options": [
+          "A decision, remaining risks and next evidence",
+          "A list of every library used"
+        ],
+        "right": 0,
+        "why": "The audience needs to know what you would do and why."
+      }
+    ],
+    "project": "Present a working slice of your tutor or a clearly labeled simulation. Include a permission test, paired scorecard, fallback demo and a release recommendation. Defend it aloud.",
+    "twist": "The team wants to launch tomorrow. All thresholds pass on 20 prompts, but there are no tests for revoked documents.",
+    "example": "Hold the broad rollout. Add a revocation and stale-cache test, expand the evaluation set and define a limited canary with access and quality monitoring. State who can stop the release and how saved data survives rollback.",
+    "explain": "Which single design decision would you revisit with another week, and what experiment would you run?"
+  }
+]

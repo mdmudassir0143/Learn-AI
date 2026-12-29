@@ -1,3 +1,5 @@
+import guides from "@/content/ai-guides.json";
+import cases from "@/content/cases.json";
 import { notFound } from "next/navigation";
 import { LessonView } from "@/components/lesson/LessonView";
 import { lessonBy, LESSONS } from "@/content";
@@ -14,5 +16,10 @@ export default async function Page({ params }: Props) {
   const n = Number((await params).n);
   const lesson = lessonBy(n);
   if (!lesson) notFound();
-  return <LessonView key={lesson.n} lesson={lesson} />;
+  const examples = cases[String(n) as keyof typeof cases];
+  // Pass only this lesson and reserve example three for the graded quiz.
+  const guide = {...guides[n-1], comparisons:examples?.map(({args,expr,bug,examples,fix})=>({
+    args,expr,bug,fix,samples:examples.slice(0,2)
+  }))};
+  return <LessonView key={lesson.n} lesson={lesson} guide={guide} />;
 }

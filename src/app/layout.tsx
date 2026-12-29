@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Grove · AI engineering", template: "%s | Grove · AI engineering" },
-  description: "130 lessons in order. Each one tells you what to learn, what to leave out and what to build.",
+  description: "Learn AI engineering and system design with guided lessons, browser exercises and weekly projects.",
 };
 export const viewport: Viewport = { themeColor: "#fcfbf5" };
 

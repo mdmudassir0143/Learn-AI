@@ -338,3 +338,32 @@ html:has(.studying) {scroll-padding-top:92px}
   .rate {gap:4px}
   .rate button {width:42px}
 }
+
+/* Course selection and system design exercises */
+.courseChoice {display:flex;justify-self:start;padding:4px;gap:4px;border-radius:30px;background:var(--ground);border:1px solid var(--line);margin-bottom:clamp(-24px,-1.8vw,-12px)}
+.courseChoice>* {display:flex;align-items:center;justify-content:center;padding:8px 18px;border-radius:26px;font-size:14px;text-decoration:none;font-weight:650;min-height:40px;text-align:center}
+.courseChoice strong {background:white;box-shadow:0 1px 4px #1a382c20;color:var(--ink)}
+.courseChoice a:hover {background:var(--pick)}
+.designSearch.field {width:min(100%,245px);min-height:44px;padding:8px 16px;border-radius:26px}
+.designWeek>button>span:first-child {flex:1}
+.designWeek>button>span:last-child {white-space:nowrap}
+.designWeek>button>span:last-child span {margin-left:12px;font-size:20px}
+.designWeek>button:focus-visible {outline-offset:-4px}
+.designWeek>button:disabled {cursor:auto}
+.designWeek>ol {border:0;border-radius:0}
+.designWeek li:first-child a {border-radius:0}
+.designText {white-space:pre-wrap}
+.designLab {display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,4vw,50px);padding:clamp(16px,3vw,28px);background:var(--ground);border-radius:18px;align-items:center}
+.designLab label {font-size:15px}
+.designLab input {display:block;width:100%;margin:0;min-height:32px;accent-color:var(--blue);cursor:pointer}
+.designLab h2 {font-variant-numeric:tabular-nums}
+.designTwist {padding:18px;background:#fff3e3;border-radius:16px}
+.designTwist p+p {margin-top:6px}
+@media(max-width:720px){
+  .designLab {grid-template-columns:1fr}
+  .designSearch.field {width:100%}
+  .courseChoice>* {padding:8px 12px}
+  .designWeek>button {padding:14px;gap:8px}
+  .designWeek>button strong {font-size:17px}
+  .designWeek>button>span:last-child span {margin-left:3px}
+}
