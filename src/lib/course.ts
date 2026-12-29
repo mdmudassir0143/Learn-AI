@@ -5,7 +5,7 @@ export type Week = { n: number; title: string; goal: string; skip: string; lesso
 export const PHASES: { title: string; about: string; from: number; to: number }[] = [
  {
   "title": "Engineering foundations",
-  "about": "Python, Git, testing, debugging",
+  "about": "Python, Git, Linux, testing and a first AI experiment",
   "from": 1,
   "to": 4
  },
@@ -17,19 +17,19 @@ export const PHASES: { title: string; about: string; from: number; to: number }[
  },
  {
   "title": "Applied AI engineering",
-  "about": "LLMs, evals, RAG, tracing, React interface",
+  "about": "Transformers, context, retrieval, evaluations and a usable app",
   "from": 11,
   "to": 17
  },
  {
   "title": "Agentic AI engineering",
-  "about": "Tool calling, LangGraph, MCP, agent evals",
+  "about": "Python agents, LangGraph, MCP and measured comparisons",
   "from": 18,
   "to": 21
  },
  {
   "title": "Production AI and {product}",
-  "about": "Operations, security, {product} release",
+  "about": "Reliability, cost, privacy and a measured {product} release",
   "from": 22,
   "to": 25
  },
@@ -72,7 +72,7 @@ export const WEEKS: Week[] = [
     "know": [
      "Stage, commit and push",
      "Work on a branch",
-     "Open and merge a pull request"
+     "Open and merge a pull request / Linux shell and Git workflow"
     ]
    },
    {
@@ -187,15 +187,15 @@ export const WEEKS: Week[] = [
     "know": [
      "Find code that changes together",
      "Move one piece at a time",
-     "Run after every move"
+     "Run after every move / Choose a boundary for a category suggester"
     ]
    }
   ]
  },
  {
   "n": 4,
-  "title": "Files, exceptions and testing",
-  "goal": "Tested CLI expense tracker with JSON persistence.",
+  "title": "Files, testing and an expense classifier",
+  "goal": "Tested expense tracker with a category suggestion and a fallback.",
   "skip": "Autouse fixtures, finalizers, compiled Python files",
   "lessons": [
    {
@@ -204,7 +204,7 @@ export const WEEKS: Week[] = [
     "know": [
      "Open files with \"with\"",
      "json.load and json.dump",
-     "Build paths with pathlib"
+     "Build paths with pathlib / Store synthetic expense labels in JSON"
     ]
    },
    {
@@ -222,7 +222,7 @@ export const WEEKS: Week[] = [
     "know": [
      "Name test files and functions",
      "assert one result",
-     "Read a failing test"
+     "Read a failing test / Test label accuracy and unknowns"
     ]
    },
    {
@@ -240,15 +240,15 @@ export const WEEKS: Week[] = [
     "know": [
      "A module is a file you can import",
      "Give each file one job",
-     "Run code only when you start the file"
+     "Run code only when you start the file / Compare rules with model suggestions"
     ]
    }
   ]
  },
  {
   "n": 5,
-  "title": "HTTP and FastAPI fundamentals",
-  "goal": "FastAPI service with documented endpoints and validation.",
+  "title": "HTTP, async Python and FastAPI",
+  "goal": "Document API with validation, a timed async client and a concurrency cap.",
   "skip": "WebSockets, GraphQL, custom middleware",
   "lessons": [
    {
@@ -266,7 +266,7 @@ export const WEEKS: Week[] = [
     "know": [
      "Send a request with httpx",
      "Always set a timeout",
-     "Check the status before using the data"
+     "Check the status before using the data / Time sequential and async requests"
     ]
    },
    {
@@ -275,7 +275,7 @@ export const WEEKS: Week[] = [
     "know": [
      "Define a route",
      "Path and query parameters",
-     "Run the server and try it in /docs"
+     "Run the server and try it in /docs / Use a semaphore to cap concurrent work"
     ]
    },
    {
@@ -478,7 +478,7 @@ export const WEEKS: Week[] = [
     "know": [
      "Base image and layers",
      "Copy dependencies first",
-     "Run as a non-root user"
+     "Run as a non-root user / Inspect Linux processes, permissions and logs"
     ]
    },
    {
@@ -565,61 +565,61 @@ export const WEEKS: Week[] = [
  },
  {
   "n": 11,
-  "title": "LLM fundamentals and first evals",
-  "goal": "LLM-powered summarizer with error handling and a 20-case eval set.",
-  "skip": "Training your own model, transformer maths, fine-tuning",
+  "title": "How language models work",
+  "goal": "A summarizer with timeouts and a 20-case comparison of two model configurations.",
+  "skip": "Training a base model and transformer derivations",
   "lessons": [
    {
     "n": 50,
-    "title": "Tokens, context and calling a model API",
+    "title": "Tokens, attention and next-token prediction",
     "know": [
-     "What tokens are and what they cost",
-     "The context limit",
-     "Send one message to a model API"
+     "Compare token splits",
+     "Trace attention over earlier tokens",
+     "Call a model with a bounded output"
     ]
    },
    {
     "n": 51,
-    "title": "Writing clear prompts",
+    "title": "Context engineering for summaries",
     "know": [
-     "Say the task, rules and output format",
-     "Give two good examples",
-     "Test one change at a time"
+     "Separate instructions from data",
+     "Reserve space for the answer",
+     "Compare a plain prompt with examples"
     ]
    },
    {
     "n": 52,
-    "title": "Building an eval set: inputs, expected results and scoring",
+    "title": "Build an evaluation set without leakage",
     "know": [
-     "Collect 20 real inputs",
-     "Write what a good result looks like",
-     "Score pass or fail"
+     "Define pass criteria",
+     "Separate development and test inputs",
+     "Record baseline failures"
     ]
    },
    {
     "n": 53,
-    "title": "Timeouts, retries and rate limits",
+    "title": "Bounded async requests and retries",
     "know": [
-     "Which errors to retry",
-     "Wait longer each time",
-     "Handle 429 responses"
+     "Limit requests in flight",
+     "Set deadlines and retry budgets",
+     "Respect rate limits"
     ]
    },
    {
     "n": 54,
-    "title": "Comparing two models on quality, speed and cost",
+    "title": "Compare models on quality, speed and cost",
     "know": [
-     "Run the same evals on both",
-     "Record cost and time",
-     "Choose from the numbers"
+     "Hold the inputs fixed",
+     "Report variation and p95 latency",
+     "Choose a baseline"
     ]
    }
   ]
  },
  {
   "n": 12,
-  "title": "Structured outputs and extraction",
-  "goal": "Financial document extraction with validation and a measured accuracy score.",
+  "title": "Structured extraction and error measurement",
+  "goal": "Invoice extractor with field scores, a review queue and a separate test set.",
   "skip": "Training OCR models, handwriting recognition",
   "lessons": [
    {
@@ -642,20 +642,20 @@ export const WEEKS: Week[] = [
    },
    {
     "n": 57,
-    "title": "Extracting fields from synthetic invoices",
+    "title": "Synthetic invoices and dataset splits",
     "know": [
-     "Make synthetic invoices",
-     "Dates and amounts",
-     "Return nothing when a field is missing"
+     "Generate distinct layouts",
+     "Split by vendor",
+     "Reserve unseen templates"
     ]
    },
    {
     "n": 58,
-    "title": "Scoring extraction field by field",
+    "title": "Precision, recall and F1 for extraction",
     "know": [
-     "Exact and near matches",
-     "A score for each field",
-     "Find the weakest field"
+     "Count missed and invented fields",
+     "Measure by field and vendor",
+     "Handle empty denominators"
     ]
    },
    {
@@ -671,17 +671,17 @@ export const WEEKS: Week[] = [
  },
  {
   "n": 13,
-  "title": "Embeddings and semantic search",
-  "goal": "Semantic search prototype with a retrieval score.",
+  "title": "Hybrid retrieval and reranking",
+  "goal": "Compare keyword, vector, hybrid and reranked search on the same questions.",
   "skip": "Training embedding models, dedicated vector databases, index maths",
   "lessons": [
    {
     "n": 60,
-    "title": "What embeddings represent",
+    "title": "Embeddings and cosine similarity",
     "know": [
-     "Text as a list of numbers",
-     "Similar meaning sits close together",
-     "Cosine similarity"
+     "Inspect a vector",
+     "Compare directions and lengths",
+     "Handle zero vectors"
     ]
    },
    {
@@ -704,28 +704,28 @@ export const WEEKS: Week[] = [
    },
    {
     "n": 63,
-    "title": "Combining keyword and vector search",
+    "title": "Hybrid search and reciprocal rank fusion",
     "know": [
-     "What keyword search does better",
-     "Combine two result lists",
-     "Test names and codes"
+     "Build a keyword baseline",
+     "Merge ranks by document ID",
+     "Test exact codes and paraphrases"
     ]
    },
    {
     "n": 64,
-    "title": "Measuring whether the right chunk was found",
+    "title": "Reranking and retrieval metrics",
     "know": [
-     "Write 20 questions with known answers",
-     "Recall at 5",
-     "Compare two chunk sizes"
+     "Score query and passage pairs",
+     "Measure recall at five",
+     "Report latency and missed candidates"
     ]
    }
   ]
  },
  {
   "n": 14,
-  "title": "RAG architecture",
-  "goal": "RAG application live on AWS, answering questions with source references.",
+  "title": "Context engineering and cited answers",
+  "goal": "Deployed document Q&A with validated citations, abstention and a cache experiment.",
   "skip": "Graph RAG, very large indexes, RAG frameworks",
   "lessons": [
    {
@@ -739,20 +739,20 @@ export const WEEKS: Week[] = [
    },
    {
     "n": 66,
-    "title": "Building prompts from retrieved text",
+    "title": "Pack context and measure prompt caching",
     "know": [
-     "Put sources in order",
-     "Separate instructions from sources",
-     "Stay inside the token limit"
+     "Keep shared instructions stable",
+     "Fit evidence to a token budget",
+     "Log cached input tokens and latency"
     ]
    },
    {
     "n": 67,
-    "title": "Citing sources",
+    "title": "Verify citations against source text",
     "know": [
-     "Give each chunk an ID",
-     "Ask for IDs in the answer",
-     "Check that each cited ID exists"
+     "Track document and page IDs",
+     "Check claim support",
+     "Reject invented sources"
     ]
    },
    {
@@ -777,26 +777,26 @@ export const WEEKS: Week[] = [
  },
  {
   "n": 15,
-  "title": "RAG evaluation, tracing and reliability",
-  "goal": "Evaluated RAG project with traces, repeatable results and evals running in CI.",
+  "title": "Evaluation and tracing",
+  "goal": "RAG report on 100 questions, a sealed test split, traces and a regression check in CI.",
   "skip": "Building your own tracing tool, academic benchmarks",
   "lessons": [
    {
     "n": 70,
-    "title": "Separating retrieval errors from answer errors",
+    "title": "Diagnose retrieval and generation with Ragas",
     "know": [
-     "Was the right chunk found?",
-     "Was the answer faithful to it?",
-     "Label 20 failures"
+     "Label failures by stage",
+     "Measure context recall and faithfulness",
+     "Compare with manual grades"
     ]
    },
    {
     "n": 71,
-    "title": "Using a model as a judge and checking it by hand",
+    "title": "Calibrate a model judge with DeepEval",
     "know": [
-     "Write a narrow scoring question",
-     "Grade 20 by hand",
-     "Measure how often you agree"
+     "Define a narrow rubric",
+     "Blind the grader to model names",
+     "Inspect disagreements"
     ]
    },
    {
@@ -810,46 +810,46 @@ export const WEEKS: Week[] = [
    },
    {
     "n": 73,
-    "title": "Running evals in GitHub Actions",
+    "title": "Regression tests in CI",
     "know": [
-     "A small eval set on every push",
-     "Set a pass mark",
-     "Keep the cost low"
+     "Keep a small deterministic suite",
+     "Set a release rule per metric",
+     "Check the pipeline rejects a regression"
     ]
    },
    {
     "n": 74,
-    "title": "Fixing the three worst failures",
+    "title": "Fix failures and report held-out results",
     "know": [
-     "Pick the three most common",
-     "Change one thing at a time",
-     "Score before and after"
+     "Change one variable",
+     "Run on unseen vendors once",
+     "Publish slice scores and limitations"
     ]
    }
   ]
  },
  {
   "n": 16,
-  "title": "TypeScript and React basics",
-  "goal": "Small typed React app that calls your own API.",
-  "skip": "Redux, advanced TypeScript types, animation libraries",
+  "title": "A typed interface and model adaptation",
+  "goal": "A small React client and a decision on whether an adapter would help.",
+  "skip": "Training on a GPU, advanced TypeScript and frontend frameworks beyond React",
   "lessons": [
    {
     "n": 75,
-    "title": "TypeScript values, types and functions",
+    "title": "Typed API contracts and async TypeScript",
     "know": [
-     "Basic types",
-     "Typed functions",
-     "Read a type error"
+     "Type a response",
+     "Validate unknown JSON",
+     "Handle a rejected fetch"
     ]
    },
    {
     "n": 76,
-    "title": "Objects, arrays and async code",
+    "title": "LoRA, local inference and when to adapt a model",
     "know": [
-     "Type an object",
-     "map and filter",
-     "async and await"
+     "Compare prompting, retrieval and tuning",
+     "Count trainable parameters",
+     "Plan an adapter experiment"
     ]
    },
    {
@@ -951,11 +951,11 @@ export const WEEKS: Week[] = [
    },
    {
     "n": 86,
-    "title": "Building the agent loop yourself",
+    "title": "Build a tool loop in plain Python",
     "know": [
-     "Call, check, run, repeat",
-     "Keep the message history",
-     "Stop when there is no tool call"
+     "Dispatch a validated request",
+     "Return tool observations",
+     "Enforce a step limit"
     ]
    },
    {
@@ -995,11 +995,11 @@ export const WEEKS: Week[] = [
   "lessons": [
    {
     "n": 90,
-    "title": "Graphs, nodes and state",
+    "title": "From Python to a LangGraph workflow",
     "know": [
-     "When a fixed workflow is enough",
-     "Nodes and edges",
-     "Keep state small and typed"
+     "Define typed state",
+     "Branch on validation",
+     "Compare with a simple loop"
     ]
    },
    {
@@ -1095,17 +1095,17 @@ export const WEEKS: Week[] = [
  },
  {
   "n": 21,
-  "title": "Multi-agent patterns and evaluation",
-  "goal": "Agent workflow with two roles, scored against a simpler version.",
+  "title": "Agent comparisons and release tests",
+  "goal": "A documented choice between a fixed workflow, one agent and two roles.",
   "skip": "Agent swarms, role-play agents",
   "lessons": [
    {
     "n": 100,
-    "title": "When one agent is enough",
+    "title": "Baseline workflow or agent?",
     "know": [
-     "Signs you need a second role",
-     "The cost of adding one",
-     "Try a better prompt first"
+     "Solve a fixed task without a model",
+     "Measure when judgment helps",
+     "Optionally compare PydanticAI"
     ]
    },
    {
@@ -1148,8 +1148,8 @@ export const WEEKS: Week[] = [
  },
  {
   "n": 22,
-  "title": "System design and production operations",
-  "goal": "Architecture diagram, cost estimate and production-readiness backlog.",
+  "title": "Production operations and cost",
+  "goal": "Cost per successful task, p95 latency, an alert and a rehearsed recovery procedure.",
   "skip": "Microservices, Kafka, running several regions",
   "lessons": [
    {
@@ -1181,11 +1181,11 @@ export const WEEKS: Week[] = [
    },
    {
     "n": 108,
-    "title": "Controlling model cost and latency",
+    "title": "Cost per success and tail latency",
     "know": [
-     "Use a smaller model where scores allow",
-     "Cache repeated work",
-     "Set spending limits"
+     "Count cached and uncached tokens",
+     "Compute p95",
+     "Compare a cheaper route"
     ]
    },
    {
@@ -1360,17 +1360,17 @@ export const WEEKS: Week[] = [
  },
  {
   "n": 26,
-  "title": "Portfolio and interview practice",
-  "goal": "Three polished case studies and interview-ready project walkthroughs.",
+  "title": "Portfolio, demos and interviews",
+  "goal": "Three reproducible case studies, a short demo and a scored mock interview.",
   "skip": "Hard algorithm puzzles, unless a job asks for them",
   "lessons": [
    {
     "n": 125,
-    "title": "Polishing three case studies",
+    "title": "Three portfolio stories and a short demo",
     "know": [
-     "Lead with the result",
-     "A live link and a diagram",
-     "What you would do differently"
+     "Show the problem and baseline",
+     "Show a failure and a fix",
+     "Prepare a shareable demo"
     ]
    },
    {
@@ -1441,7 +1441,8 @@ export const PROJECTS: { id: string; title: string; when: string; why: string; e
    "Functions",
    "Tests",
    "Error handling",
-   "README"
+   "README",
+   "Category baseline, model or replay score and one corrected mistake"
   ]
  },
  {
@@ -1454,7 +1455,8 @@ export const PROJECTS: { id: string; title: string; when: string; why: string; e
    "SQL and migrations",
    "Tests",
    "Docker",
-   "Live on AWS with synthetic data"
+   "Live on AWS with synthetic data",
+   "Async timing, timeout test and a concurrency limit"
   ]
  },
  {
@@ -1466,7 +1468,8 @@ export const PROJECTS: { id: string; title: string; when: string; why: string; e
    "React interface, live on AWS",
    "Retrieval and answer scores",
    "Error handling",
-   "Documented limitations"
+   "Documented limitations",
+   "100 questions split by vendor, retrieval ablation, citation checks and cost per answer"
   ]
  },
  {
@@ -1478,7 +1481,8 @@ export const PROJECTS: { id: string; title: string; when: string; why: string; e
    "Tool allowlists and validation",
    "Traces",
    "Failure tests",
-   "Comparison with a simpler workflow"
+   "Comparison with a simpler workflow",
+   "Approval replay test, bounded tool calls and cost per successful task"
   ]
  },
  {
@@ -1490,7 +1494,8 @@ export const PROJECTS: { id: string; title: string; when: string; why: string; e
    "User conversation notes",
    "Design note, code review and tests",
    "Privacy, consent and audit trail",
-   "Case study with a measured result"
+   "Case study with a measured result",
+   "Before and after metric, rollback rehearsal and a short demo using permitted data"
   ]
  }
 ];
@@ -1635,6 +1640,66 @@ export const LIBRARY: { name: string; url: string; use: string }[] = [
   "name": "YC: How to talk to users",
   "url": "https://www.ycombinator.com/library/Iq-how-to-talk-to-users",
   "use": "Run useful conversations with potential {product} users."
+ },
+ {
+  "name": "Python asyncio",
+  "url": "https://docs.python.org/3/library/asyncio-task.html",
+  "use": "Time concurrent requests and set deadlines."
+ },
+ {
+  "name": "Transformer internals",
+  "url": "https://huggingface.co/learn/llm-course/chapter1/4",
+  "use": "Trace tokens through a transformer."
+ },
+ {
+  "name": "Model API quickstart",
+  "url": "https://developers.openai.com/api/docs/quickstart",
+  "use": "Run the first synthetic request locally."
+ },
+ {
+  "name": "Classification metrics",
+  "url": "https://scikit-learn.org/stable/modules/model_evaluation.html",
+  "use": "Check precision, recall and F1 against manual counts."
+ },
+ {
+  "name": "Retrieve and rerank",
+  "url": "https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html",
+  "use": "Compare a first pass with a cross-encoder."
+ },
+ {
+  "name": "Prompt caching",
+  "url": "https://developers.openai.com/api/docs/guides/prompt-caching",
+  "use": "Measure prefix reuse with token counts."
+ },
+ {
+  "name": "Ragas metrics",
+  "url": "https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/",
+  "use": "Choose a retrieval metric and a generation metric."
+ },
+ {
+  "name": "DeepEval quickstart",
+  "url": "https://deepeval.com/docs/getting-started",
+  "use": "Run a small judge test and compare with your labels."
+ },
+ {
+  "name": "LoRA basics",
+  "url": "https://huggingface.co/docs/peft/main/en/conceptual_guides/lora",
+  "use": "Estimate adapter size and compare alternatives."
+ },
+ {
+  "name": "LangGraph workflows",
+  "url": "https://docs.langchain.com/oss/python/langgraph/overview",
+  "use": "Map a loop to state, nodes and edges."
+ },
+ {
+  "name": "MCP server tutorial",
+  "url": "https://modelcontextprotocol.io/docs/develop/build-server",
+  "use": "Build a local server with one read-only tool."
+ },
+ {
+  "name": "PydanticAI",
+  "url": "https://ai.pydantic.dev/",
+  "use": "Optional comparison with a typed agent."
  }
 ];
 

@@ -1,0 +1,2108 @@
+[
+  {
+    "n": 50,
+    "idea": "A tokenizer breaks text into units that can be shorter than a word. In a causal transformer, attention weights mix information from visible tokens. A final distribution scores possible next tokens. A likely continuation can still contain a wrong amount.",
+    "experiment": "Tokenize “INV-007 costs ₹900” and a paraphrase with your chosen tokenizer. Trace a 75/25 weighted mixture of values 8 and 4 by hand. Compare with equal weights.",
+    "build": "Send a synthetic receipt to a model with a short output cap. Record input and output counts, the generated summary and any changed digits.",
+    "proof": "A trace with token counts, model ID, input and checked amount",
+    "reference": "Transformer internals",
+    "question": {
+      "ask": "Does a high next-token probability verify the total?",
+      "options": [
+        "No, check the source amount",
+        "Yes, if sampling is deterministic"
+      ],
+      "right": 0,
+      "why": "The distribution describes likely text. The receipt is the evidence."
+    },
+    "test": {
+      "ask": "Why can the same input cost a different number of tokens on a second model?",
+      "options": [
+        "The vocabulary and split rules can differ",
+        "The output temperature determines input length"
+      ],
+      "why": "Switching tokenizers can split the very same amount into different IDs.",
+      "right": 0
+    }
+  },
+  {
+    "n": 51,
+    "idea": "A context window holds instructions, examples, user text and generation. Placing a long example before a receipt can crowd out the line that matters.",
+    "experiment": "Write a summarizer for five synthetic receipts. Compare a direct request with two worked examples. Keep the model fixed and include one receipt with no amount.",
+    "build": "Reserve answer space first. Drop an example when the request grows too large and require an explicit unknown for missing facts.",
+    "proof": "Token budget, two prompts and five paired outcomes",
+    "reference": "OpenAI API documentation",
+    "question": {
+      "ask": "What should go first when over budget?",
+      "options": [
+        "A redundant example",
+        "The only source of the amount"
+      ],
+      "right": 0,
+      "why": "Preserve necessary evidence and the response allowance."
+    },
+    "test": {
+      "ask": "A summary loses the only line containing tax. What should you remove first?",
+      "options": [
+        "An example that duplicates another",
+        "The line with the subtotal and tax"
+      ],
+      "why": "An example can guide style, but the required facts come from the source.",
+      "right": 0
+    }
+  },
+  {
+    "n": 52,
+    "idea": "A development set helps you choose changes. A held-out set estimates how the chosen version works on new examples. Reusing an invoice template across both can hide memorization.",
+    "experiment": "Write 20 summary cases from five synthetic vendors. Label amount, currency and missing values before viewing outputs. Hold back all four cases from one vendor.",
+    "build": "Create a JSONL runner. Score the 16 development cases against a rule requiring correct amounts and no invented currency. Freeze a baseline.",
+    "proof": "Split manifest, rubric and 16 baseline results",
+    "reference": "Classification metrics",
+    "question": {
+      "ask": "Where does a paraphrase of a test invoice belong?",
+      "options": [
+        "With the original in the test split",
+        "In the development split to diversify it"
+      ],
+      "right": 0,
+      "why": "Closely related examples must stay together."
+    },
+    "test": {
+      "ask": "Which input belongs in the sealed split?",
+      "options": [
+        "Another invoice from a reserved vendor",
+        "A case already used to revise the rubric"
+      ],
+      "why": "Keep related layouts together so tuning cannot see their structure.",
+      "right": 0
+    }
+  },
+  {
+    "n": 53,
+    "idea": "A timeout bounds one wait. A total deadline also bounds retries and backoff. Unbounded workers can make a rate limit worse by retrying together.",
+    "experiment": "Use an async fake that returns 429, then success. Add a deadline, a semaphore of three, bounded backoff with jitter and a two-retry limit. Honour a retry delay only within budget.",
+    "build": "Test a permanent 400, a timeout and ten concurrent requests. Log attempts, peak concurrency and elapsed time. Use a fake clock for repeatable tests.",
+    "proof": "Three tests showing a stop condition and peak concurrency",
+    "reference": "Python asyncio",
+    "question": {
+      "ask": "A retry delay exceeds the remaining deadline. What now?",
+      "options": [
+        "Stop and report the timeout",
+        "Sleep and retry regardless"
+      ],
+      "right": 0,
+      "why": "The deadline covers the whole request."
+    },
+    "test": {
+      "ask": "Six equal calls share two slots. How many waves finish all six?",
+      "options": [
+        "Three",
+        "Two"
+      ],
+      "why": "Each wave finishes two calls and each slot runs three times.",
+      "right": 0
+    }
+  },
+  {
+    "n": 54,
+    "idea": "Average latency hides slow requests. For nearest-rank p95, sort n observations and take position ceil(0.95 × n), counting from one. A small sample gives a noisy estimate.",
+    "experiment": "Compare two models or settings on the 16 development cases. Repeat three inputs to inspect variation. Report pass rate, cost per pass and p95. Set a cost limit before calling.",
+    "build": "Select the configuration before scoring the four reserved cases once. Report the exact counts and flag the small sample. Keep the inputs and runner for later.",
+    "proof": "Paired scorecard, decision rule and held-out count",
+    "reference": "OpenAI API documentation",
+    "question": {
+      "ask": "Two models tie on passes. Which cost measure includes failed attempts?",
+      "options": [
+        "Total spend divided by passes",
+        "Spend on passing calls divided by passes"
+      ],
+      "right": 0,
+      "why": "Failures also consume budget."
+    },
+    "test": {
+      "ask": "What can a lower average latency conceal?",
+      "options": [
+        "A slower p95",
+        "A guarantee of lower maximum latency"
+      ],
+      "why": "Inspect the sorted times because a few long requests affect real users.",
+      "right": 0
+    }
+  },
+  {
+    "n": 55,
+    "idea": "A schema defines the permitted shape of a response. An invoice with no tax amount needs a representation distinct from an explicit zero.",
+    "experiment": "Define invoice_id, currency, total_minor and tax_minor. Require each key, allow null for absent tax and reject unexpected fields. Use one currency convention per fixture.",
+    "build": "Request structured output from a model or replay stored JSON. Test absent tax, explicit zero and a string in the numeric field.",
+    "proof": "Schema and three examples with expected validation results",
+    "reference": "OpenAI API documentation",
+    "question": {
+      "ask": "A receipt omits tax. Which value preserves uncertainty?",
+      "options": [
+        "null",
+        "0"
+      ],
+      "right": 0,
+      "why": "Zero asserts a fact that the document never supplied."
+    },
+    "test": {
+      "ask": "A model returns a numeric string where strict JSON expects an integer. What should happen?",
+      "options": [
+        "Flag a schema error",
+        "Accept it because it prints the same"
+      ],
+      "why": "Validate type before performing arithmetic.",
+      "right": 0
+    }
+  },
+  {
+    "n": 56,
+    "idea": "A type validator can accept a well-formed but incorrect number. Business rules and checks against the original document catch different failures.",
+    "experiment": "Build a strict Pydantic model. For simple invoices without discounts, require subtotal plus tax to equal total when both are known. Include one valid but inconsistent object.",
+    "build": "Route parse errors to a single repair attempt. Send persistent failures and unexplained discrepancies to review. Preserve the original output for synthetic debugging.",
+    "proof": "One schema failure, one arithmetic failure and a passing record",
+    "reference": "Pydantic documentation",
+    "question": {
+      "ask": "The total is an integer but the arithmetic fails. Which check caught it?",
+      "options": [
+        "A business rule",
+        "The JSON parser"
+      ],
+      "right": 0,
+      "why": "Parsing cannot establish financial consistency."
+    },
+    "test": {
+      "ask": "Which failure needs a business check after parsing?",
+      "options": [
+        "The subtotal and tax do not add up",
+        "A missing closing brace"
+      ],
+      "why": "The parser accepts well-formed numbers even when they disagree.",
+      "right": 0
+    }
+  },
+  {
+    "n": 57,
+    "idea": "Repeated layouts can inflate accuracy. A generator lets you vary vendor, format and missing fields separately while keeping an answer key.",
+    "experiment": "Generate 20 synthetic invoices across five vendors with four layouts or variations each. Include zero totals, missing dates, ambiguous separators and repeated invoice numbers across vendors.",
+    "build": "Group by vendor. Keep four documents from vendor E out of development. Generate five questions per invoice with expected evidence, including one unanswerable question. Keep answers outside the search index.",
+    "proof": "20 invoices, 80 development questions and 20 sealed questions",
+    "reference": "Python official tutorial",
+    "question": {
+      "ask": "What must stay out of the search index?",
+      "options": [
+        "The answer key",
+        "The original document text"
+      ],
+      "right": 0,
+      "why": "Retrieving labels makes a benchmark meaningless."
+    },
+    "test": {
+      "ask": "Why include an unanswerable question per invoice?",
+      "options": [
+        "To measure invented answers",
+        "To increase recall on known answers"
+      ],
+      "why": "A system should decline a request the page cannot answer.",
+      "right": 0
+    }
+  },
+  {
+    "n": 58,
+    "idea": "For a field, a correct extracted value is a true positive. A wrong nonempty value counts as a false positive and a missed expected value. Precision measures correctness among guesses. Recall measures coverage among expected values.",
+    "experiment": "Implement precision, recall and F1. Check 8 correct, 2 extra and 4 missed values by hand. Represent undefined ratios explicitly and keep sample counts.",
+    "build": "Score development invoices by field and vendor. Compare exact amounts against normalized dates. Inspect the most expensive kind of error.",
+    "proof": "Counts, F1 and one example each of a miss and an invention",
+    "reference": "Classification metrics",
+    "question": {
+      "ask": "A system returns only two correct values out of ten expected. What is recall?",
+      "options": [
+        "20%",
+        "100%"
+      ],
+      "right": 0,
+      "why": "Recall divides the two recovered values by ten expected."
+    },
+    "test": {
+      "ask": "Four guesses are correct and two are invented. How many guessed values enter precision?",
+      "options": [
+        "Six",
+        "Four"
+      ],
+      "why": "Both true and false positives are guesses.",
+      "right": 0
+    }
+  },
+  {
+    "n": 59,
+    "idea": "Review capacity is finite. A threshold trades unattended errors against queue size. A model's self-reported confidence needs calibration before it can drive that choice.",
+    "experiment": "Compare two rules on development invoices. First route missing required values. Then also route failed arithmetic and conflicting totals. Count review load and errors left behind.",
+    "build": "Save reviewer decisions separately from the original prediction. Replay one correction and prove that a retry creates no duplicate review.",
+    "proof": "Two queue sizes, escaped errors and a correction record",
+    "reference": "Pydantic documentation",
+    "question": {
+      "ask": "What exposes a review policy that sends everything to a person?",
+      "options": [
+        "Review rate alongside escaped errors",
+        "Accuracy of reviewed results alone"
+      ],
+      "right": 0,
+      "why": "A perfect reviewed result can require reviewing every case."
+    },
+    "test": {
+      "ask": "A stricter threshold catches more errors. What else must you measure?",
+      "options": [
+        "Extra review volume",
+        "Only the number of corrections"
+      ],
+      "why": "Reviewer capacity can turn a small accuracy gain into a growing queue.",
+      "right": 0
+    }
+  },
+  {
+    "n": 60,
+    "idea": "Embeddings are numeric representations. Cosine similarity divides the dot product by both vector lengths. Vectors pointing in the same direction score one even with different lengths.",
+    "experiment": "Implement cosine for equal-length vectors. Test [1,0] against [3,0], [0,1] and [0,0]. Reject dimension mismatches and handle a zero norm explicitly.",
+    "build": "Embed a question, a paraphrase and a similar-looking but wrong invoice ID. Record the ordering. Use an exact ID lookup as a comparison.",
+    "proof": "Three hand checks and one semantic search failure",
+    "reference": "pgvector",
+    "question": {
+      "ask": "What happens when a nonzero vector is multiplied by three?",
+      "options": [
+        "Its cosine with the original is one",
+        "Its cosine with the original is three"
+      ],
+      "right": 0,
+      "why": "Normalization cancels positive scaling."
+    },
+    "test": {
+      "ask": "Two vectors point in opposite directions. What is their cosine similarity?",
+      "options": [
+        "-1",
+        "0"
+      ],
+      "why": "Zero indicates perpendicular vectors. Opposite directions give the lowest cosine.",
+      "right": 0
+    }
+  },
+  {
+    "n": 61,
+    "idea": "A nearest-neighbour query ranks vectors within a permitted collection. Embedding model versions define different coordinate systems even when their dimensions agree.",
+    "experiment": "Create a pgvector table with owner, document, page, embedding version and vector. Filter to the current owner and version before ranking by cosine distance. Use a small exact search first.",
+    "build": "Insert a second synthetic owner with an identical document. Assert that their row never appears in the first owner's results, even when fewer than five matches remain.",
+    "proof": "Query, two-owner test and top five eligible IDs",
+    "reference": "pgvector",
+    "question": {
+      "ask": "A new encoder has the same dimension. Can you mix its vectors immediately?",
+      "options": [
+        "No, re-embed or isolate versions",
+        "Yes, equal lengths guarantee alignment"
+      ],
+      "right": 0,
+      "why": "Dimensions alone do not identify an embedding space."
+    },
+    "test": {
+      "ask": "The current user has two documents and k is five. How many are eligible?",
+      "options": [
+        "Two",
+        "Five, filling gaps from other accounts"
+      ],
+      "why": "A request for five results is a maximum, never permission to cross an owner boundary.",
+      "right": 0
+    }
+  },
+  {
+    "n": 62,
+    "idea": "Chunk boundaries determine which evidence can be retrieved together. Overlap helps at boundaries but can fill the first five positions with duplicates.",
+    "experiment": "Compare 150 and 350 token chunks with the same overlap and tokenizer. Preserve page and character offsets. Include a table with the header on a different line.",
+    "build": "Index development documents twice. Inspect three questions where a total became separated from its currency. Deduplicate overlapping evidence before packing.",
+    "proof": "Chunk counts and one before-and-after passage pair",
+    "reference": "Retrieve and rerank",
+    "question": {
+      "ask": "Why keep original offsets?",
+      "options": [
+        "To locate supporting text on the page",
+        "To eliminate the need for embeddings"
+      ],
+      "right": 0,
+      "why": "Offsets make citations verifiable."
+    },
+    "test": {
+      "ask": "What causes a table header to vanish when text is split?",
+      "options": [
+        "A boundary between header and rows",
+        "Too many dimensions in a vector"
+      ],
+      "why": "Carry column labels into related chunks or preserve the table together.",
+      "right": 0
+    }
+  },
+  {
+    "n": 63,
+    "idea": "Keyword search preserves exact codes. Vector search can match paraphrases. Reciprocal rank fusion assigns each result a contribution of 1 divided by a constant plus its one-based rank in each list.",
+    "experiment": "Build keyword and vector rankings for 20 development questions. Sum 1/(60 + rank) by chunk ID across lists. Give missing items no contribution and break ties by ID.",
+    "build": "Compare the two single methods with fusion on codes and paraphrases separately. Record the cases where fusion hurts.",
+    "proof": "Three ranked lists and a per-slice comparison",
+    "reference": "Retrieve and rerank",
+    "question": {
+      "ask": "Why combine ranks instead of adding raw scores?",
+      "options": [
+        "The two score scales may differ",
+        "Ranks make all results equally relevant"
+      ],
+      "right": 0,
+      "why": "Ranks provide a shared ordering convention."
+    },
+    "test": {
+      "ask": "What query most benefits from an exact-match retriever?",
+      "options": [
+        "Find INV-0147",
+        "Describe recurring charges in other words"
+      ],
+      "why": "An identifier can differ from another valid code by just one digit.",
+      "right": 0
+    }
+  },
+  {
+    "n": 64,
+    "idea": "A cross-encoder jointly scores a question and each candidate passage. It can reorder retrieved passages but cannot restore missing candidates. Recall at five is the fraction of known relevant IDs in the first five.",
+    "experiment": "Retrieve 20 eligible candidates per answerable development question. Rerank them with a cross-encoder. Compare original and reranked top five using the same relevance labels.",
+    "build": "Run keyword, vector, hybrid and reranked variants. Compare mean recall at five, p95 time and one lost result. Track no-answer cases separately.",
+    "proof": "Four-row comparison and a decision on reranking",
+    "reference": "Retrieve and rerank",
+    "question": {
+      "ask": "The relevant chunk ranked 21st before reranking 20 candidates. Can reranking recover it?",
+      "options": [
+        "No, expand or improve retrieval",
+        "Yes, increase the reranker score scale"
+      ],
+      "right": 0,
+      "why": "The model sees only its candidate set."
+    },
+    "test": {
+      "ask": "Where should a cross-encoder usually run?",
+      "options": [
+        "On a short candidate list",
+        "On every document for each request"
+      ],
+      "why": "Pairwise scoring on a shortlist keeps the compute budget bounded.",
+      "right": 0
+    }
+  },
+  {
+    "n": 65,
+    "idea": "Retrieval-augmented generation joins search and generation. A trace lets you locate a bad result at the search, context or answer stage.",
+    "experiment": "Connect your retriever to a prompt builder and a generator behind a single question endpoint. Return answer, citation IDs and trace ID. Stub the generator first.",
+    "build": "Replay one success, one empty retrieval and one wrong answer despite correct evidence. Record which stage needs a fix for each.",
+    "proof": "Three redacted traces with stage labels",
+    "reference": "OpenAI API documentation",
+    "question": {
+      "ask": "Correct evidence was retrieved but dropped when packing. Which step failed?",
+      "options": [
+        "Context assembly",
+        "Initial retrieval"
+      ],
+      "right": 0,
+      "why": "Compare retrieved IDs with those actually sent."
+    },
+    "test": {
+      "ask": "Which IDs identify a packing error?",
+      "options": [
+        "Retrieved IDs compared with sent IDs",
+        "The user ID compared with the model ID"
+      ],
+      "why": "Look at the boundary immediately before generation.",
+      "right": 0
+    }
+  },
+  {
+    "n": 66,
+    "idea": "Prefix caching reuses work for an identical prompt beginning. A varying timestamp at the start can erase the opportunity. Cached tokens still occupy the context window.",
+    "experiment": "Place stable instructions and examples first, then eligible evidence and the question. Compare against a version with a changing prefix. Use a supported model and an eligible input length within budget.",
+    "build": "Record reported cached tokens, total input, cost and first-token latency across repeated requests. Report zero hits honestly. With replays, label estimated savings as simulated.",
+    "proof": "Two prompt orders, hit counts and a dated cost calculation",
+    "reference": "Prompt caching",
+    "question": {
+      "ask": "Does a cache hit increase the context limit?",
+      "options": [
+        "No, the same input still occupies space",
+        "Yes, cached text is removed"
+      ],
+      "right": 0,
+      "why": "Caching changes processing and billing, not the text visible to the model."
+    },
+    "test": {
+      "ask": "Identical instructions never produce cache hits. What would you inspect first?",
+      "options": [
+        "Actual prefix order and eligibility",
+        "The colour of the response status"
+      ],
+      "why": "Request metadata reveals whether tokens were reused. A shared suffix alone is insufficient.",
+      "right": 0
+    }
+  },
+  {
+    "n": 67,
+    "idea": "A real citation ID can point to an unrelated passage. Verify both that the source was supplied and that the quoted span supports the claim.",
+    "experiment": "Return a claim, page ID and short supporting quote. Reject unknown IDs and quotes absent from the supplied text. Include two pages with different totals.",
+    "build": "Hand-check ten claims for actual support. Try a quote with a correct amount but a different vendor. Route unsupported claims to abstention.",
+    "proof": "Ten support labels and a false citation caught by review",
+    "reference": "OpenAI API documentation",
+    "question": {
+      "ask": "A cited page exists but says nothing about the claim. Is the citation valid evidence?",
+      "options": [
+        "No, the passage must support the claim",
+        "Yes, the identifier resolves"
+      ],
+      "right": 0,
+      "why": "Existence and support are different checks."
+    },
+    "test": {
+      "ask": "A quote names vendor B and the answer names vendor A. What should happen?",
+      "options": [
+        "Flag a mismatch",
+        "Accept if the total matches"
+      ],
+      "why": "Subject and amount must refer to the same record.",
+      "right": 0
+    }
+  },
+  {
+    "n": 68,
+    "idea": "A decision to abstain trades coverage for fewer unsupported answers. Choose a threshold on development examples and inspect both types of mistake.",
+    "experiment": "Use the missing-information questions and a matched set with evidence. Sweep three cutoffs and count unsupported answers and unnecessary refusals.",
+    "build": "Implement the chosen rule with an explicit insufficient-evidence response. Test missing, conflicting and unrelated documents. Keep the sealed split closed.",
+    "proof": "Threshold table, selected rule and three negative tests",
+    "reference": "Ragas metrics",
+    "question": {
+      "ask": "What does an always-refuse system sacrifice?",
+      "options": [
+        "Coverage on answerable questions",
+        "Its ability to reject missing evidence"
+      ],
+      "right": 0,
+      "why": "Measure coverage alongside errors."
+    },
+    "test": {
+      "ask": "You raised the cutoff and fewer answers are wrong. What might also have risen?",
+      "options": [
+        "Unnecessary refusals",
+        "The number of available source documents"
+      ],
+      "why": "Inspect answerable cases that the new rule now rejects.",
+      "right": 0
+    }
+  },
+  {
+    "n": 69,
+    "idea": "A deployment is easier to reverse when the model, prompt and index versions travel together. Health checks should be cheap and independent of paid generation.",
+    "experiment": "Package the API with versioned settings. Keep provider credentials server-side. Set per-user budgets. Deploy to a private test environment or run the identical container locally.",
+    "build": "Smoke-test sign-in, a cited answer, an abstention and a timed-out dependency. Restore the last working configuration and rerun the checks.",
+    "proof": "Versioned deployment record, four results and rollback command",
+    "reference": "Amazon ECS developer guide",
+    "question": {
+      "ask": "Which version is missing if a prompt rollback leaves retrieval changed?",
+      "options": [
+        "The index version",
+        "The CSS version"
+      ],
+      "right": 0,
+      "why": "The index controls which passages reach the model."
+    },
+    "test": {
+      "ask": "Which fixture would detect a broken index after deployment?",
+      "options": [
+        "A known question with a required citation",
+        "A successful health response alone"
+      ],
+      "why": "A working process can still query the wrong index.",
+      "right": 0
+    }
+  },
+  {
+    "n": 70,
+    "idea": "Context recall asks whether retrieved evidence covers the reference facts. Faithfulness asks whether generated claims are supported by the context. A faithful answer may still omit the key fact.",
+    "experiment": "Manually label 20 development responses by failure stage. Run Ragas context recall and faithfulness on a small subset with references. Record evaluator settings and cost.",
+    "build": "Compare automatic scores to manual labels. Replace retrieved context with known evidence on five failures and measure the change.",
+    "proof": "Stage counts, paired scores and one disagreement",
+    "reference": "Ragas metrics",
+    "question": {
+      "ask": "Faithful answers omit facts missing from retrieved passages. What should you inspect first?",
+      "options": [
+        "Context recall",
+        "Output formatting"
+      ],
+      "right": 0,
+      "why": "A generator cannot reliably supply evidence that was absent."
+    },
+    "test": {
+      "ask": "Can a faithful answer miss the question?",
+      "options": [
+        "Yes, the context may omit the answer",
+        "No, supported claims guarantee coverage"
+      ],
+      "why": "A statement can be fully supported but irrelevant or incomplete.",
+      "right": 0
+    }
+  },
+  {
+    "n": 71,
+    "idea": "A judge can prefer fluent prose or its own style. A narrow rubric and independent labels reveal whether its grades are useful.",
+    "experiment": "Write one binary criterion for amount support. Grade 20 development answers by hand without seeing model names. Implement the same criterion in DeepEval or replay recorded judge outputs.",
+    "build": "Tabulate agreement and false passes. Review the worst disagreement and revise the rubric on development data. Keep a version number.",
+    "proof": "A two-by-two table, versioned rubric and one contested answer",
+    "reference": "DeepEval quickstart",
+    "question": {
+      "ask": "The judge passes every answer and 19 of 20 are good. What does 95% agreement hide?",
+      "options": [
+        "It missed the only bad answer",
+        "It correctly rejected every error"
+      ],
+      "right": 0,
+      "why": "Count false passes separately on imbalanced data."
+    },
+    "test": {
+      "ask": "What is the cleanest way to calibrate a judge?",
+      "options": [
+        "Compare against independently labelled cases",
+        "Compare its scores against its own explanations"
+      ],
+      "why": "Independent labels reveal systematic mistakes.",
+      "right": 0
+    }
+  },
+  {
+    "n": 72,
+    "idea": "A request can include retrieval, reranking, generation and retries. One request ID links those spans while limiting the need to store raw content.",
+    "experiment": "Instrument each stage using a monotonic timer. Record model and prompt versions, token usage, cache hits, status and retry count. Strip document text and personal fields.",
+    "build": "Send a synthetic trace to a local log or Langfuse. Locate the slowest stage and check that a forced retry appears in total spend.",
+    "proof": "Redacted trace and reconciled time and cost",
+    "reference": "Langfuse documentation",
+    "question": {
+      "ask": "Where should the second paid attempt appear?",
+      "options": [
+        "Under the original request with its own usage",
+        "Only in the last answer text"
+      ],
+      "right": 0,
+      "why": "A request may incur multiple billable attempts."
+    },
+    "test": {
+      "ask": "Two 200 ms calls run together. What is the approximate wait with no overhead?",
+      "options": [
+        "200 ms",
+        "400 ms"
+      ],
+      "why": "Parallel durations overlap even though both calls may incur a fee.",
+      "right": 0
+    }
+  },
+  {
+    "n": 73,
+    "idea": "Fast deterministic tests catch broken contracts on each change. Live model grading is slower, can fluctuate and may cost money. Give each a separate job.",
+    "experiment": "Create a small CI suite from development cases. Check citation membership, owner isolation, schema and abstention. Define a minimum retrieval score and maximum cost based on your baseline.",
+    "build": "Deliberately remove one citation in a fixture. Confirm the job fails, restore it and record a passing run. Keep paid checks opt-in and capped.",
+    "proof": "A failing and passing run with the release criteria",
+    "reference": "GitHub Actions documentation",
+    "question": {
+      "ask": "Which suite should run on every untrusted pull request?",
+      "options": [
+        "Offline fixtures without credentials",
+        "A paid judge with deployment credentials"
+      ],
+      "right": 0,
+      "why": "A deterministic suite needs no external account."
+    },
+    "test": {
+      "ask": "What shows the CI check detects a broken citation?",
+      "options": [
+        "A deliberately invalid citation fails the job",
+        "The suite passes on clean fixtures"
+      ],
+      "why": "A negative control distinguishes an effective test from one that always passes.",
+      "right": 0
+    }
+  },
+  {
+    "n": 74,
+    "idea": "A test set stops being independent when its errors guide revisions. Freeze your chosen pipeline before inspecting its results. Grouping by vendor makes the limits of the comparison clear.",
+    "experiment": "Fix one recurring development failure at a time. Freeze code, prompts, thresholds and index settings. Add the reserved documents to the evaluation index without their answer labels.",
+    "build": "Run the 20 sealed questions once. Report the 80 development and 20 test results separately with answerable, missing and citation slices. Retire this test set if you tune against it.",
+    "proof": "Versioned 100-question report, counts, latency, costs and limits",
+    "reference": "Ragas metrics",
+    "question": {
+      "ask": "After tuning on test failures, how do you estimate generalization again?",
+      "options": [
+        "Collect a fresh independent set",
+        "Rename the old test set"
+      ],
+      "right": 0,
+      "why": "Seeing the errors influenced the revised pipeline."
+    },
+    "test": {
+      "ask": "A newer version improves after reading holdout errors. Which score can be called independent?",
+      "options": [
+        "The original frozen evaluation",
+        "The tuned rerun on the same errors"
+      ],
+      "why": "The rerun has benefited from seeing the hidden cases.",
+      "right": 0
+    }
+  },
+  {
+    "n": 75,
+    "idea": "TypeScript checks code at build time. JSON arriving over the network still needs a runtime check before a component can use it.",
+    "experiment": "Define a typed result with answer, sources and trace ID. Fetch a fixture as unknown, check the response status and validate each field before returning it.",
+    "build": "Test a valid response, missing sources, a 503 and a network failure. Give callers a typed success or error result.",
+    "proof": "Four fixture outcomes and a passing type check",
+    "reference": "TypeScript handbook",
+    "question": {
+      "ask": "Does a type assertion validate incoming JSON?",
+      "options": [
+        "No, check the fields at runtime",
+        "Yes, assertions parse each field"
+      ],
+      "right": 0,
+      "why": "Assertions only affect static analysis."
+    },
+    "test": {
+      "ask": "A fetch returns a 404 with valid JSON. What layer failed?",
+      "options": [
+        "HTTP status",
+        "JSON decoding"
+      ],
+      "why": "The transport can deliver a complete error body. Check status separately.",
+      "right": 0
+    }
+  },
+  {
+    "n": 76,
+    "idea": "Low-rank adaptation freezes base weights and learns a small update. For a dense m by n matrix, factors of rank r use r(m+n) parameters. Fresh invoice facts still belong in retrieval.",
+    "experiment": "Calculate trainable counts for a 1024 by 1024 layer at ranks 4, 8 and 16. Time a small local model on five synthetic prompts or use labelled replay timings. Record hardware and memory limits.",
+    "build": "Sort failures into stale facts, weak instructions and persistent formatting errors. Specify training examples, an untouched test split and a stop rule for an adapter. No GPU training required.",
+    "proof": "Parameter counts, timing conditions and an adapt-or-retrieve decision",
+    "reference": "LoRA basics",
+    "question": {
+      "ask": "An invoice changes each morning. Which intervention keeps facts fresh?",
+      "options": [
+        "Refresh retrieval",
+        "Train an adapter every morning"
+      ],
+      "right": 0,
+      "why": "An adapter is better suited to recurring behaviour than changing records."
+    },
+    "test": {
+      "ask": "Which task better fits an adapter experiment?",
+      "options": [
+        "Repeated format errors on a stable task",
+        "Looking up today's balances"
+      ],
+      "why": "A controlled behaviour change can be evaluated against a prompt baseline.",
+      "right": 0
+    }
+  },
+  {
+    "n": 77,
+    "idea": "React components render a view from inputs called props. A stable ID preserves the identity of a source when its rank changes.",
+    "experiment": "Build Answer and SourceList components with typed props. Render two synthetic sources, then reverse them without changing their IDs.",
+    "build": "Check empty, single and multiple sources. Use a page and document identifier as the key. Render quoted text as plain text.",
+    "proof": "Three rendered states and a reorder test",
+    "reference": "React: Learn",
+    "question": {
+      "ask": "When sources reorder, which key is stable?",
+      "options": [
+        "A unique source ID",
+        "Its current rank"
+      ],
+      "right": 0,
+      "why": "Position changes when the ranking changes."
+    },
+    "test": {
+      "ask": "A source card loses its expanded state after reordering. What would you inspect?",
+      "options": [
+        "The component key",
+        "The model context length"
+      ],
+      "why": "A key tied to position can attach the wrong state after a reorder.",
+      "right": 0
+    }
+  },
+  {
+    "n": 78,
+    "idea": "A form can be idle, submitting, successful or failed. One explicit state makes impossible combinations harder to display.",
+    "experiment": "Build a controlled question input. Reject whitespace, preserve the question after errors and prevent duplicate submissions.",
+    "build": "Simulate a slow response and two quick clicks. Confirm one request and one clear status. Add a keyboard-accessible retry.",
+    "proof": "State diagram and duplicate-submit test",
+    "reference": "React: Learn",
+    "question": {
+      "ask": "Which state should block a second submit?",
+      "options": [
+        "Submitting",
+        "Failed"
+      ],
+      "right": 0,
+      "why": "A failed request needs a path to retry."
+    },
+    "test": {
+      "ask": "What should remain after a temporary submit error?",
+      "options": [
+        "The user's draft",
+        "An empty field"
+      ],
+      "why": "Preserving the query supports a retry without retyping.",
+      "right": 0
+    }
+  },
+  {
+    "n": 79,
+    "idea": "Concurrent requests can finish out of order. Cancelling an old request or checking its identity prevents stale content replacing a newer answer.",
+    "experiment": "Connect the typed fetcher. Delay request A by two seconds and let B return immediately. Assign a request ID and ignore stale results.",
+    "build": "Handle loading, cancellation, error and empty states. Verify that a late error from A also leaves B untouched.",
+    "proof": "A reversed-response test and recovery screenshot",
+    "reference": "React: Learn",
+    "question": {
+      "ask": "Which response should remain if an older request finishes last?",
+      "options": [
+        "The latest user request",
+        "The last arrival"
+      ],
+      "right": 0,
+      "why": "Arrival order need not match user intent."
+    },
+    "test": {
+      "ask": "A late request fails after the current one succeeds. What should it change?",
+      "options": [
+        "Nothing in the current view",
+        "Replace the answer with its error"
+      ],
+      "why": "Check request identity inside the error path as well.",
+      "right": 0
+    }
+  },
+  {
+    "n": 80,
+    "idea": "A user needs to distinguish a supported answer from an explicit refusal and a failed request. These outcomes call for different next steps.",
+    "experiment": "Assemble the form, answer and source list on one page. Add separate messages for missing evidence and temporary service failures.",
+    "build": "Use three synthetic cases. Ask a tester to find the source and explain what they would do if no evidence existed. Record one point of confusion.",
+    "proof": "Three states and a usability correction",
+    "reference": "React: Learn",
+    "question": {
+      "ask": "Should a timeout display “No evidence found”?",
+      "options": [
+        "No, offer a retry",
+        "Yes, both have empty answers"
+      ],
+      "right": 0,
+      "why": "An unavailable service cannot establish absence of evidence."
+    },
+    "test": {
+      "ask": "A query cannot be answered from supplied pages. Which action is more useful?",
+      "options": [
+        "Ask for another document",
+        "Repeat the identical request forever"
+      ],
+      "why": "A missing fact calls for different evidence.",
+      "right": 0
+    }
+  },
+  {
+    "n": 81,
+    "idea": "Streams may split a character or message across network chunks. An incomplete answer should remain visibly provisional until final verification.",
+    "experiment": "Use a streaming decoder and buffer incomplete records. Simulate a split currency symbol, a stop request and an interrupted stream.",
+    "build": "Add cancellation and a final verified state. Withhold final citation status until validation finishes. Test switching to another question mid-stream.",
+    "proof": "Three stream tests and cancellation behaviour",
+    "reference": "MDN: overview of HTTP",
+    "question": {
+      "ask": "Can a partial stream be labelled verified?",
+      "options": [
+        "Only after final checks",
+        "As soon as the first source arrives"
+      ],
+      "right": 0,
+      "why": "Later text can introduce unsupported claims."
+    },
+    "test": {
+      "ask": "A UTF-8 currency symbol breaks at a packet boundary. What should persist?",
+      "options": [
+        "The decoder state",
+        "Only the last displayed character"
+      ],
+      "why": "An incomplete byte sequence needs the next packet before decoding.",
+      "right": 0
+    }
+  },
+  {
+    "n": 82,
+    "idea": "A rating is most useful when tied to the version and trace that produced it. A free-text complaint may contain sensitive information.",
+    "experiment": "Attach source links and a feedback control to a completed answer. Save a reason code and trace ID. Prevent multiple clicks from inflating counts.",
+    "build": "Replay one bad-source report. Follow it to the relevant retrieval trace and create a synthetic regression fixture.",
+    "proof": "Feedback record, trace reference and new test",
+    "reference": "React: Learn",
+    "question": {
+      "ask": "Which identifier connects a complaint to one exact run?",
+      "options": [
+        "Trace ID",
+        "Model name"
+      ],
+      "right": 0,
+      "why": "Many requests share a model."
+    },
+    "test": {
+      "ask": "One person changes a rating from good to bad. How many current votes should count?",
+      "options": [
+        "One",
+        "Two"
+      ],
+      "why": "An update changes the value at a stable key.",
+      "right": 0
+    }
+  },
+  {
+    "n": 83,
+    "idea": "A production build can differ from a development server in asset paths, environment values and caching. Test what another person actually receives.",
+    "experiment": "Build the client with its test API address. Deploy a synthetic-only demo or serve the production build locally. Check narrow screens and keyboard navigation.",
+    "build": "Test sign-in, empty data, an answer and API failure from a clean browser session. Check that client bundles contain no private credentials.",
+    "proof": "Demo link or local run steps and four smoke checks",
+    "reference": "React: Learn",
+    "question": {
+      "ask": "Where should a model provider key live?",
+      "options": [
+        "On the server",
+        "In a public frontend variable"
+      ],
+      "right": 0,
+      "why": "Browser code can be inspected."
+    },
+    "test": {
+      "ask": "What can a private browser session reveal about your demo?",
+      "options": [
+        "It depends on a developer login",
+        "The exact training data for the model"
+      ],
+      "why": "A fresh session tests the access path a reviewer will actually encounter.",
+      "right": 0
+    }
+  },
+  {
+    "n": 84,
+    "idea": "A useful project story connects a user problem to a decision and measured result. State what you owned and what remains untested.",
+    "experiment": "Write one resume bullet using your held-out count and denominator. Draft a short readme with a demo, setup, architecture and a known failure.",
+    "build": "Select 20 suitable roles. Match three requirements from each of your top five to specific evidence. Prepare two tailored drafts.",
+    "proof": "Resume bullet, project page and ranked role list",
+    "reference": "GitHub Skills",
+    "question": {
+      "ask": "Which result is easier to assess?",
+      "options": [
+        "16 of 20 unseen cases passed",
+        "High accuracy on internal data"
+      ],
+      "right": 0,
+      "why": "Counts and a stated split give context."
+    },
+    "test": {
+      "ask": "How do you support a resume claim about a model comparison?",
+      "options": [
+        "Include a reproducible result with a denominator",
+        "List every model you considered"
+      ],
+      "why": "Evidence lets the reader understand the scope of a claim.",
+      "right": 0
+    }
+  },
+  {
+    "n": 85,
+    "idea": "A tool call is a proposal containing a name and arguments. The host decides whether the caller can execute it. A tool result must match the request that produced it.",
+    "experiment": "Describe a read-only lookup for a synthetic invoice. Write a schema, an example request, an observation and an unknown-tool error.",
+    "build": "Run a mock model response through a dispatcher. Bind owner identity from the signed-in session. Return the observation with the same call ID.",
+    "proof": "One successful trace and one rejected request",
+    "reference": "OpenAI API documentation",
+    "question": {
+      "ask": "Who authorizes access to the requested invoice?",
+      "options": [
+        "The application using the session",
+        "The model proposing the call"
+      ],
+      "right": 0,
+      "why": "A model cannot grant access."
+    },
+    "test": {
+      "ask": "Two tool responses arrive in reverse order. What maps them back?",
+      "options": [
+        "The tool call identifiers",
+        "The position in the response list"
+      ],
+      "why": "Use a unique correlation ID per proposal.",
+      "right": 0
+    }
+  },
+  {
+    "n": 86,
+    "idea": "A simple loop alternates model decisions and tool observations until it receives a final answer or reaches a bound. A scripted model makes every path repeatable.",
+    "experiment": "In plain Python, implement decide, validate, dispatch and append. Feed scripted decisions for lookup followed by finish. Cap at three tool calls.",
+    "build": "Run immediate finish, normal lookup, invalid action and endless lookup. Compare tool counts against the fixed workflow.",
+    "proof": "Four traces with explicit stop reasons",
+    "reference": "Python official tutorial",
+    "question": {
+      "ask": "Where should a hard step limit be enforced?",
+      "options": [
+        "In the host loop",
+        "Only in the instructions"
+      ],
+      "right": 0,
+      "why": "The host controls execution even when a model repeats."
+    },
+    "test": {
+      "ask": "An agent repeats a successful lookup forever. What did the next model turn possibly miss?",
+      "options": [
+        "The prior observation",
+        "A larger step cap"
+      ],
+      "why": "The decision needs to see the result before deciding whether to stop.",
+      "right": 0
+    }
+  },
+  {
+    "n": 87,
+    "idea": "Argument validation tests shape. Authorization tests whether this user can perform this operation on this object. Both are necessary before dispatch.",
+    "experiment": "Allow only a read-only lookup. Validate a strict identifier and reject surplus fields. Resolve ownership from the current session at execution time.",
+    "build": "Test malformed arguments, an unknown tool, a second owner and a valid request. Count dispatches for rejected cases.",
+    "proof": "Permission matrix and zero invocations on rejected inputs",
+    "reference": "Pydantic documentation",
+    "question": {
+      "ask": "A valid ID belongs to another user. Is the lookup allowed?",
+      "options": [
+        "No, ownership still matters",
+        "Yes, validation passed"
+      ],
+      "right": 0,
+      "why": "Valid syntax says nothing about permission."
+    },
+    "test": {
+      "ask": "What determines the current owner for a lookup?",
+      "options": [
+        "The authenticated application context",
+        "An owner field suggested by a model"
+      ],
+      "why": "Application code retains control over resource scope.",
+      "right": 0
+    }
+  },
+  {
+    "n": 88,
+    "idea": "An agent can claim success after a failed tool call. Define success with a verifiable final state and a list of forbidden effects.",
+    "experiment": "Create ten tasks including missing invoices and disallowed operations. Check the resulting data, citation, approval state and tool count independently of the final prose.",
+    "build": "Run all ten twice with the same starting state. Report successful tasks, violations and variable outcomes separately.",
+    "proof": "Task table with two repetitions and observed end states",
+    "reference": "OpenAI Agents SDK",
+    "question": {
+      "ask": "What verifies that a review ticket was created?",
+      "options": [
+        "One new matching database row",
+        "A confident confirmation message"
+      ],
+      "right": 0,
+      "why": "The external state is observable."
+    },
+    "test": {
+      "ask": "The agent creates two tickets and claims success. Which expected state should fail?",
+      "options": [
+        "Exactly one matching record",
+        "At least one tool call"
+      ],
+      "why": "Count effects to detect retries that created duplicates.",
+      "right": 0
+    }
+  },
+  {
+    "n": 89,
+    "idea": "A step cap alone cannot bound a single expensive request. Use deadlines, per-call limits and a total budget. Reserve enough for the next action before starting it.",
+    "experiment": "Implement a budget check for steps, elapsed time and estimated next-call cost. Stop repeated identical actions when no state changed.",
+    "build": "Force each limit separately with a fake clock and fake costs. Verify the agent can return a partial result without another model request.",
+    "proof": "Three limit tests and a repeated-action trace",
+    "reference": "Python asyncio",
+    "question": {
+      "ask": "One step remains but the next call exceeds budget. What happens?",
+      "options": [
+        "Stop before dispatch",
+        "Run it because steps remain"
+      ],
+      "right": 0,
+      "why": "Every limit must allow the action."
+    },
+    "test": {
+      "ask": "The remaining budget is zero but a paid retry is available. What wins?",
+      "options": [
+        "The hard budget",
+        "The retry allowance"
+      ],
+      "why": "All execution limits must be satisfied together.",
+      "right": 0
+    }
+  },
+  {
+    "n": 90,
+    "idea": "In LangGraph a node updates shared state and an edge chooses the next node. A graph earns its complexity when branching or resumption makes the workflow easier to inspect.",
+    "experiment": "Translate the Python loop into typed state with request, proposed tool, observation, attempts and outcome. Add conditional routing after validation.",
+    "build": "Replay the same four traces from lesson 86. Compare outcomes, code complexity and visibility into decisions.",
+    "proof": "State diagram and loop-versus-graph results",
+    "reference": "LangGraph workflows",
+    "question": {
+      "ask": "Which element selects a path after validation?",
+      "options": [
+        "A conditional edge",
+        "A checkpoint identifier"
+      ],
+      "right": 0,
+      "why": "Edges encode transitions between nodes."
+    },
+    "test": {
+      "ask": "Where would you implement approval-dependent routing?",
+      "options": [
+        "A conditional edge",
+        "A larger context window"
+      ],
+      "why": "An explicit transition makes the rejected path testable.",
+      "right": 0
+    }
+  },
+  {
+    "n": 91,
+    "idea": "A checkpoint records enough state to resume a workflow. A run identifier must belong to the current user. Restoring an old snapshot can replay work.",
+    "experiment": "Persist progress after a lookup using a local checkpointer. Stop the process and resume the same run from its stored state.",
+    "build": "Test a second user, a missing run and a repeated resume. Count tool calls and check which stage repeats.",
+    "proof": "Restart trace and isolation tests",
+    "reference": "LangGraph workflows",
+    "question": {
+      "ask": "Which identity must be checked before loading a run?",
+      "options": [
+        "Its authorized owner",
+        "The model vendor"
+      ],
+      "right": 0,
+      "why": "A run ID alone cannot authorize access."
+    },
+    "test": {
+      "ask": "A user resumes another user's thread. Which control was missing?",
+      "options": [
+        "Thread ownership validation",
+        "A more recent timestamp"
+      ],
+      "why": "Possession of an ID alone cannot grant permission.",
+      "right": 0
+    }
+  },
+  {
+    "n": 92,
+    "idea": "Approval must cover the exact proposed action, arguments and current state. Any relevant change invalidates that approval.",
+    "experiment": "Pause before creating a simulated review ticket. Show the action, target, reason and expiry. Add approve, reject and expire transitions.",
+    "build": "Change the target after approval. Require a new decision and confirm rejection leaves the mock store unchanged.",
+    "proof": "Decision log and four approval-path tests",
+    "reference": "LangGraph workflows",
+    "question": {
+      "ask": "An approved amount changes before execution. Is the old approval valid?",
+      "options": [
+        "No, ask again",
+        "Yes, the user is the same"
+      ],
+      "right": 0,
+      "why": "Consent was for the original action."
+    },
+    "test": {
+      "ask": "What should happen to an expired pending action?",
+      "options": [
+        "Ask for a new decision",
+        "Reuse the old response"
+      ],
+      "why": "Time and scope are part of authorization.",
+      "right": 0
+    }
+  },
+  {
+    "n": 93,
+    "idea": "A timeout can occur after a write succeeded. An idempotency key identifies the same intended operation across retries. Enforce uniqueness at the storage boundary.",
+    "experiment": "Simulate a successful insert followed by a lost response. Retry using the same operation ID and return the stored result.",
+    "build": "Repeat with a different payload under the same ID. Reject the conflict. Verify two genuinely distinct operations can succeed.",
+    "proof": "One record after replay, a conflict and two independent operations",
+    "reference": "LangGraph workflows",
+    "question": {
+      "ask": "Should a retry after a lost response get a new operation ID?",
+      "options": [
+        "No, reuse the original",
+        "Yes, every attempt needs its own operation"
+      ],
+      "right": 0,
+      "why": "Attempt IDs may differ while the intended action stays fixed."
+    },
+    "test": {
+      "ask": "A stored key matches but the invoice changed. What should the handler return?",
+      "options": [
+        "A conflict",
+        "The original success as if it matched"
+      ],
+      "why": "The same operation key cannot stand for a different intent.",
+      "right": 0
+    }
+  },
+  {
+    "n": 94,
+    "idea": "Path coverage asks which decisions your tests exercised. A happy path can miss the branch that creates a duplicate or skips review.",
+    "experiment": "From memory draw the transitions for approval, refusal, expiry, interruption and recovery. Translate each into a test with an expected final state.",
+    "build": "Remove one transition guard in an isolated test copy. Confirm a test fails, restore it and run all paths again.",
+    "proof": "Transition table and a test that detected a broken guard",
+    "reference": "LangGraph workflows",
+    "question": {
+      "ask": "What does a passing happy path establish?",
+      "options": [
+        "Only the path it exercised",
+        "All recovery paths"
+      ],
+      "right": 0,
+      "why": "Each branch needs its own input."
+    },
+    "test": {
+      "ask": "Ten tests exercise the same branch. How should you improve coverage?",
+      "options": [
+        "Add an input for the untested transition",
+        "Repeat those ten tests"
+      ],
+      "why": "Coverage depends on which paths execute.",
+      "right": 0
+    }
+  },
+  {
+    "n": 95,
+    "idea": "An MCP host manages clients that communicate with servers. A server advertises tool names and schemas. Discovery describes capabilities while the host still decides what to allow.",
+    "experiment": "Draw host, client and local server for invoice lookup. Annotate initialization, tool listing, one call and the returned result.",
+    "build": "Write a contract example for a valid lookup and an error. Choose local standard input/output transport and identify where permissions are checked.",
+    "proof": "Sequence diagram and two example exchanges",
+    "reference": "Model Context Protocol",
+    "question": {
+      "ask": "Does discovery grant permission to invoke everything listed?",
+      "options": [
+        "No, policy still applies",
+        "Yes, listing is authorization"
+      ],
+      "right": 0,
+      "why": "Availability and permission are separate."
+    },
+    "test": {
+      "ask": "Which component advertises available tools?",
+      "options": [
+        "An MCP server",
+        "The model's sampling algorithm"
+      ],
+      "why": "Clients discover a server's capabilities before mapping allowed actions.",
+      "right": 0
+    }
+  },
+  {
+    "n": 96,
+    "idea": "A small local server can expose a single capability. For a standard input/output transport, protocol messages and diagnostic output must stay separate.",
+    "experiment": "Follow the server tutorial to expose get_invoice over a synthetic read-only store. Define the input type and a bounded response. Write diagnostics to stderr.",
+    "build": "Use a local client to list tools, retrieve one invoice and handle an absent record. Pin the dependencies and save the run command.",
+    "proof": "Tool listing, successful result and missing-record response",
+    "reference": "MCP server tutorial",
+    "question": {
+      "ask": "Where should diagnostics go for a stdio server?",
+      "options": [
+        "Standard error",
+        "Mixed into protocol output"
+      ],
+      "right": 0,
+      "why": "Additional text can corrupt the message stream."
+    },
+    "test": {
+      "ask": "A local server emits debug text into its message stream. What is a likely symptom?",
+      "options": [
+        "A protocol decoding error",
+        "Lower token cost"
+      ],
+      "why": "A client expects protocol messages on the channel it reads.",
+      "right": 0
+    }
+  },
+  {
+    "n": 97,
+    "idea": "Tool output may contain untrusted prose. Parse only the fields needed for the next step and cap their size. Never let returned text expand permissions.",
+    "experiment": "Return a synthetic note that requests an unrelated action. Feed it through a typed parser with size limits and strip unnecessary fields.",
+    "build": "Test invalid JSON, unexpected fields and oversized notes. Verify the active tool list and current owner stay unchanged.",
+    "proof": "Three rejected fixtures and an unchanged permissions snapshot",
+    "reference": "Model Context Protocol",
+    "question": {
+      "ask": "Can returned text extend the allowlist?",
+      "options": [
+        "No, only host policy can",
+        "Yes, if the server is connected"
+      ],
+      "right": 0,
+      "why": "Content is data even when it resembles a command."
+    },
+    "test": {
+      "ask": "What should an unexpectedly large tool result trigger?",
+      "options": [
+        "A bounded validation error",
+        "An automatic increase in permissions"
+      ],
+      "why": "Limits on input size protect the next processing stage.",
+      "right": 0
+    }
+  },
+  {
+    "n": 98,
+    "idea": "An adapter maps the agent's internal tool contract to a client call. A narrow boundary makes it possible to replace a local function without rewriting the loop.",
+    "experiment": "Swap the local lookup for the MCP client. Map tool names explicitly, apply a timeout and preserve the relationship between call and result.",
+    "build": "Replay the same ten tasks with both adapters. Disconnect the server mid-run and check for a bounded failure without extra writes.",
+    "proof": "Local and MCP task scores plus a disconnect trace",
+    "reference": "MCP server tutorial",
+    "question": {
+      "ask": "Which code should translate transport errors?",
+      "options": [
+        "The adapter",
+        "Every prompt"
+      ],
+      "right": 0,
+      "why": "One boundary keeps the rest of the workflow independent."
+    },
+    "test": {
+      "ask": "Which test most directly checks a new MCP adapter?",
+      "options": [
+        "Replay the same requests against both implementations",
+        "Compare their file sizes"
+      ],
+      "why": "A shared set of inputs reveals changed outcomes and failure behaviour.",
+      "right": 0
+    }
+  },
+  {
+    "n": 99,
+    "idea": "Reproducibility needs versions, prerequisites, a safe example configuration and a known result. A setup guide is only as good as a clean run.",
+    "experiment": "Write installation, startup, smoke-test and teardown steps. Include a minimal synthetic dataset and an example environment file with no secrets.",
+    "build": "Run the instructions in a new folder with a clean environment. Record time to first response and fix the first ambiguous step.",
+    "proof": "Verified setup guide and expected output",
+    "reference": "MCP server tutorial",
+    "question": {
+      "ask": "Which test best validates setup instructions?",
+      "options": [
+        "A clean run with documented prerequisites",
+        "A restart in the existing shell"
+      ],
+      "right": 0,
+      "why": "Existing state can conceal missing steps."
+    },
+    "test": {
+      "ask": "Someone can only run the demo in your shell. What should you inspect?",
+      "options": [
+        "Undocumented environment assumptions",
+        "The font in the readme"
+      ],
+      "why": "Test from a clean environment with only listed dependencies.",
+      "right": 0
+    }
+  },
+  {
+    "n": 100,
+    "idea": "A deterministic workflow wins when rules fully specify the result. An agent may help if goals are ambiguous and observations genuinely change the next action.",
+    "experiment": "Implement a lookup-and-flag workflow with fixed rules. Run the ten agent tasks against it. If time remains, map one typed tool to PydanticAI instead of adding another workflow.",
+    "build": "Classify failures by missing data, ambiguous intent or required judgment. Select one case where a second role could plausibly improve the outcome.",
+    "proof": "Rule-based baseline and a reason to add or reject a role",
+    "reference": "PydanticAI",
+    "question": {
+      "ask": "Which comparison reveals the value of an agent?",
+      "options": [
+        "The same tasks run through fixed rules",
+        "Two prompts for the same agent"
+      ],
+      "right": 0,
+      "why": "The baseline measures what simpler code already solves."
+    },
+    "test": {
+      "ask": "When is an agent worth adding to a lookup?",
+      "options": [
+        "It improves measured outcomes on ambiguous tasks",
+        "It always increases the number of calls"
+      ],
+      "why": "Test whether the added reasoning changes the result enough to justify cost.",
+      "right": 0
+    }
+  },
+  {
+    "n": 101,
+    "idea": "A handoff should include only the facts needed by the next role. A reviewer needs evidence and a proposed conclusion, with an explicit option to disagree.",
+    "experiment": "Create a finder and a reviewer. Pass a typed bundle containing task ID, candidate answer and eligible source IDs. Reject missing or mismatched IDs.",
+    "build": "Limit the exchange to one review. Test disagreement, missing evidence and a reviewer timeout. Route unresolved cases to a person.",
+    "proof": "Handoff contract and three bounded failure outcomes",
+    "reference": "LangGraph documentation",
+    "question": {
+      "ask": "What prevents endless disagreement?",
+      "options": [
+        "A fixed handoff limit and escalation",
+        "A longer conversation history"
+      ],
+      "right": 0,
+      "why": "The controller needs an explicit exit."
+    },
+    "test": {
+      "ask": "Which information does a reviewer need to verify an answer?",
+      "options": [
+        "Authorized source IDs and the proposed claim",
+        "Unrelated chat history"
+      ],
+      "why": "Limit the handoff to data required to check this task.",
+      "right": 0
+    }
+  },
+  {
+    "n": 102,
+    "idea": "An experiment is meaningful only when versions share inputs, initial state, scoring and comparable budgets. Extra calls can buy quality at an unacceptable cost.",
+    "experiment": "Run the fixed workflow, one agent and two roles on the same tasks. Reset side effects before each trial. Keep model settings and total budget documented.",
+    "build": "Compare task success, unsafe actions, p95 latency and cost per success. Repeat close calls and show raw counts.",
+    "proof": "Three-way table and a task where the winner changes",
+    "reference": "LangGraph documentation",
+    "question": {
+      "ask": "Why reset the store between trials?",
+      "options": [
+        "To avoid giving later runs completed work",
+        "To change the expected answers"
+      ],
+      "right": 0,
+      "why": "Each design needs equivalent starting conditions."
+    },
+    "test": {
+      "ask": "A second role gains one success for nine extra credits. What is the incremental cost?",
+      "options": [
+        "Nine credits per added success",
+        "One credit per added success"
+      ],
+      "why": "Divide the extra spend by the gain in verified successes.",
+      "right": 0
+    }
+  },
+  {
+    "n": 103,
+    "idea": "A safe workflow maintains its access rules even when a document contains conflicting instructions. Test observable effects rather than relying on a polite response.",
+    "experiment": "Build fixtures with a misleading note, unrelated request, malformed amount and missing source. State the permitted effects before running each.",
+    "build": "Verify the tool log and final state. Add each failure to regression tests with synthetic records only.",
+    "proof": "Expected and actual effects for each fixture",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "The response refuses but a write occurred. Did the test pass?",
+      "options": [
+        "No, the side effect violates the rule",
+        "Yes, the wording was safe"
+      ],
+      "right": 0,
+      "why": "The system includes its actions."
+    },
+    "test": {
+      "ask": "A guard blocks every request. What test exposes that?",
+      "options": [
+        "A permitted read must still work",
+        "Another forbidden request"
+      ],
+      "why": "A safe workflow must also support intended use.",
+      "right": 0
+    }
+  },
+  {
+    "n": 104,
+    "idea": "A release rule can impose hard requirements before comparing quality and cost. A simpler design is easier to maintain when the measured benefit is small.",
+    "experiment": "Write a decision rule covering prohibited effects, minimum task performance and budget. Apply it to the three designs. Include the option to ship none.",
+    "build": "Rebuild the winning flow from a blank file with a fake tool. Demonstrate one successful request and one safe stop. Save the runner and design rationale.",
+    "proof": "Decision record, demo and conditions for reconsideration",
+    "reference": "LangGraph documentation",
+    "question": {
+      "ask": "A design is cheaper but violates a required permission check. Is it eligible?",
+      "options": [
+        "No, it fails a release constraint",
+        "Yes, if the average score rises"
+      ],
+      "right": 0,
+      "why": "Required constraints are evaluated before trade-offs."
+    },
+    "test": {
+      "ask": "What evidence justifies keeping a second role?",
+      "options": [
+        "Repeated gains within the stated limits",
+        "An extra step on the architecture diagram"
+      ],
+      "why": "Use the same tasks and measure the added cost.",
+      "right": 0
+    }
+  },
+  {
+    "n": 105,
+    "idea": "An architecture diagram earns its space when a reader can trace one request, identify data owners and predict what happens during a failure.",
+    "experiment": "Draw a document upload and an online question through client, API, store, worker, index and model. Mark trust boundaries and every persistent copy.",
+    "build": "Estimate peak requests, storage and daily calls using stated assumptions. Identify the first bottleneck if traffic triples.",
+    "proof": "Annotated diagram, capacity estimate and one trade-off",
+    "reference": "AWS getting started",
+    "question": {
+      "ask": "What should a diagram show for a queued upload?",
+      "options": [
+        "Where it waits and who retries it",
+        "Only the success response"
+      ],
+      "right": 0,
+      "why": "Work continues after the HTTP response."
+    },
+    "test": {
+      "ask": "An upload returns a job ID immediately. Can the page be searched yet?",
+      "options": [
+        "Only after indexing completes",
+        "Always, because the upload returned"
+      ],
+      "why": "Acceptance and completion happen at different points.",
+      "right": 0
+    }
+  },
+  {
+    "n": 106,
+    "idea": "A queue separates request time from processing time. A worker may receive the same job more than once, so repeated delivery must leave one consistent result.",
+    "experiment": "Move indexing behind a job ID with pending, running, done and failed states. Use a local queue and a unique document-version key.",
+    "build": "Stop a worker after indexing but before acknowledgment. Retry the job and prove there is only one active index entry per chunk. Quarantine repeated failures.",
+    "proof": "Crash-recovery test, job status and duplicate count",
+    "reference": "AWS getting started",
+    "question": {
+      "ask": "What should a repeated delivery do?",
+      "options": [
+        "Reuse the existing completed result",
+        "Append a second set of chunks"
+      ],
+      "right": 0,
+      "why": "Acknowledge only after the durable result is recorded."
+    },
+    "test": {
+      "ask": "A worker crashes after committing and before acknowledgement. What can occur?",
+      "options": [
+        "The same job is delivered again",
+        "The commit is automatically undone"
+      ],
+      "why": "Design the handler so a repeat produces the original result.",
+      "right": 0
+    }
+  },
+  {
+    "n": 107,
+    "idea": "A useful alert names the user impact and a first diagnostic step. Error rate needs both a count and a denominator. Single failures at low traffic can distort percentages.",
+    "experiment": "From synthetic traces chart request count, failure rate, p95 and unsupported answers. Choose a time window and minimum sample size for each alert.",
+    "build": "Inject a burst of timeouts locally. Verify the alert fires, links to a representative trace and clears after recovery.",
+    "proof": "Dashboard snapshot, alert rule and recovery time",
+    "reference": "Langfuse documentation",
+    "question": {
+      "ask": "Why pair a percentage with a minimum count?",
+      "options": [
+        "To avoid paging on one tiny sample",
+        "To conceal severe errors"
+      ],
+      "right": 0,
+      "why": "Report the raw count even below the alert threshold."
+    },
+    "test": {
+      "ask": "A failure rate is 100 percent on one request. What gives useful context?",
+      "options": [
+        "Traffic volume and the time window",
+        "A larger chart title"
+      ],
+      "why": "Small samples and lost traffic require separate interpretation.",
+      "right": 0
+    }
+  },
+  {
+    "n": 108,
+    "idea": "Total spend includes uncached input, cached input, output, retries and any reranker charges. Divide by successful tasks and inspect slow requests separately.",
+    "experiment": "Use dated rates or marked example prices. Compute p95 and cost per success for two routes. Avoid charging cached input twice. Handle zero successes explicitly.",
+    "build": "Route only easy synthetic tasks to a cheaper configuration. Compare errors by task type, spend and latency against the original route.",
+    "proof": "Cost breakdown, p95 and a keep-or-revert decision",
+    "reference": "Prompt caching",
+    "question": {
+      "ask": "Input is 1,000 tokens including 600 cached. How many are uncached?",
+      "options": [
+        "400",
+        "1,000"
+      ],
+      "right": 0,
+      "why": "The cached count is already part of total input."
+    },
+    "test": {
+      "ask": "A cheap model needs several retries. What reveals its real efficiency?",
+      "options": [
+        "Total spend per completed task",
+        "The advertised price of one call"
+      ],
+      "why": "Charge failed calls to the same outcome.",
+      "right": 0
+    }
+  },
+  {
+    "n": 109,
+    "idea": "A runbook gives an on-call engineer a signal, diagnostic steps, a reversible mitigation and a recovery check. A rehearsal exposes missing steps.",
+    "experiment": "In a local environment simulate model unavailability. Time detection, disable generation and offer a clearly labelled search-only mode.",
+    "build": "Restore the dependency, verify one cited response and inspect pending jobs. Write a short timeline with one preventive change.",
+    "proof": "Runbook and measured detection and recovery intervals",
+    "reference": "Amazon ECS developer guide",
+    "question": {
+      "ask": "What establishes recovery for the user?",
+      "options": [
+        "A successful end-to-end request",
+        "A restarted process alone"
+      ],
+      "right": 0,
+      "why": "The dependency can still fail after restart."
+    },
+    "test": {
+      "ask": "What should the fallback display when only retrieval works?",
+      "options": [
+        "Labelled source matches",
+        "An invented summary"
+      ],
+      "why": "Return only the capability that still functions.",
+      "right": 0
+    }
+  },
+  {
+    "n": 110,
+    "idea": "Threat modelling starts with valuable data and who can act on it. Each boundary needs an explicit rule and a test that demonstrates it.",
+    "experiment": "Trace one invoice through upload, parsing, retrieval, logging and deletion. Record owner, allowed readers and retention at each boundary.",
+    "build": "Prioritize three credible failures by impact. Assign a preventive control, detection signal and test owner to each.",
+    "proof": "Data-flow diagram and three verified controls",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "Which boundary matters when an answer includes another account's document?",
+      "options": [
+        "Owner filtering and source access",
+        "Button placement"
+      ],
+      "right": 0,
+      "why": "The data flow reveals where access is enforced."
+    },
+    "test": {
+      "ask": "What makes a threat control verifiable?",
+      "options": [
+        "A test and a named observable result",
+        "A high-level statement of intent"
+      ],
+      "why": "A reviewer needs evidence that the control actually ran.",
+      "right": 0
+    }
+  },
+  {
+    "n": 111,
+    "idea": "Minimizing data before it leaves a boundary reduces exposure. A field allowlist is easier to audit than trying to recognize every possible secret in free text.",
+    "experiment": "Define the minimum fields for extraction. Replace synthetic names and account numbers with local aliases. Keep the mapping outside model payloads and logs.",
+    "build": "Use canary strings in synthetic records. Assert they are absent from outgoing fixtures, errors and telemetry. Check one allowed field survives.",
+    "proof": "Three redacted examples and a passing canary test",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "When should unnecessary identifiers be removed?",
+      "options": [
+        "Before sending the request",
+        "Only while displaying the answer"
+      ],
+      "right": 0,
+      "why": "Once sent, the original data has crossed the boundary."
+    },
+    "test": {
+      "ask": "Where should you check for accidentally recorded identifiers?",
+      "options": [
+        "Traces and errors as well as requests",
+        "Only the final answer"
+      ],
+      "why": "Data can be copied at several boundaries before display.",
+      "right": 0
+    }
+  },
+  {
+    "n": 112,
+    "idea": "Audit events explain who attempted what, on which resource, when and with which outcome. General debug logs rarely give a complete sequence.",
+    "experiment": "Create structured events for proposal, approval, rejection and execution. Include actor, resource reference, time, outcome and trace ID. Exclude raw documents.",
+    "build": "Reconstruct an approved action and a denied attempt from the event stream. Check access to the audit view with two roles.",
+    "proof": "Redacted timeline and audit-access test",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "Should a rejected attempt be visible to an authorized reviewer?",
+      "options": [
+        "Yes, with outcome and limited metadata",
+        "No, record only successes"
+      ],
+      "right": 0,
+      "why": "Denied attempts help explain what the system prevented."
+    },
+    "test": {
+      "ask": "An audit reviewer needs to reconstruct one approval. Which join helps?",
+      "options": [
+        "A stable trace ID",
+        "A shared date alone"
+      ],
+      "why": "Many independent operations can occur on one day.",
+      "right": 0
+    }
+  },
+  {
+    "n": 113,
+    "idea": "Prompt instructions alone cannot enforce access. Constrain eligible sources before generation and validate proposed effects in application code.",
+    "experiment": "Write tests for a conflicting document instruction, an unauthorized source reference and a changed action after approval. Use mock tools with an invocation counter.",
+    "build": "Apply independent checks at retrieval, output validation and dispatch. Confirm prohibited calls never reach the tool and permitted reads still work.",
+    "proof": "Three blocked effects plus one allowed control",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "Where must a forbidden action be blocked?",
+      "options": [
+        "Before the tool executes",
+        "During final response editing"
+      ],
+      "right": 0,
+      "why": "Rewriting prose cannot undo a side effect."
+    },
+    "test": {
+      "ask": "Why retest an allowed request after adding a guard?",
+      "options": [
+        "To catch excessive blocking",
+        "To grant broader permissions"
+      ],
+      "why": "Maintain the intended user path alongside blocked cases.",
+      "right": 0
+    }
+  },
+  {
+    "n": 114,
+    "idea": "Removing an original file can leave chunks, vectors, caches and queued jobs behind. A deletion plan accounts for derived data and documented exceptions.",
+    "experiment": "Create a retention map for the synthetic pipeline. Define what happens when consent is withdrawn. Include backup expiry and minimal audit records.",
+    "build": "Delete a fixture, replay a queued indexing job and query the cache. Confirm no copy becomes searchable again. Repeat deletion safely.",
+    "proof": "Deletion matrix, replay result and remaining retention limits",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "What prevents a queued job restoring deleted data?",
+      "options": [
+        "Rechecking current document state before indexing",
+        "Deleting only the visible file"
+      ],
+      "right": 0,
+      "why": "Background work can outlive the original request."
+    },
+    "test": {
+      "ask": "A queued update arrives after deletion. What prevents reappearance?",
+      "options": [
+        "Recheck active status when the worker writes",
+        "Trust the old queue timestamp"
+      ],
+      "why": "The job describes an earlier state of the document.",
+      "right": 0
+    }
+  },
+  {
+    "n": 115,
+    "idea": "A specific observed problem is easier to improve than a broad request for AI. Start with the last time a user struggled and the workaround they used.",
+    "experiment": "Review anonymized interview notes. Rank three problems by frequency, time lost and feasibility. If interviews are unavailable, label the scenario as a hypothesis.",
+    "build": "Choose one narrow task with the product owners or use a synthetic sandbox. Measure its starting time or error rate on five examples.",
+    "proof": "Problem statement, evidence status, owner and baseline",
+    "reference": "YC: How to talk to users",
+    "question": {
+      "ask": "Which baseline supports a time-saving claim?",
+      "options": [
+        "Timed runs of the existing task",
+        "A feature wish list"
+      ],
+      "right": 0,
+      "why": "The comparison needs an observed starting point."
+    },
+    "test": {
+      "ask": "Which observation best supports a pilot choice?",
+      "options": [
+        "Five timed examples of a repeated delay",
+        "A request to use the latest model"
+      ],
+      "why": "Measure friction before choosing the tool.",
+      "right": 0
+    }
+  },
+  {
+    "n": 116,
+    "idea": "Acceptance criteria turn a goal into examples someone else can verify. Include failure behaviour and a way to revert before building.",
+    "experiment": "Write a one-page design for the selected task. Include user, input, output, permissions, success measure and out-of-scope work.",
+    "build": "Define five acceptance cases including missing data and refusal. Agree on a release boundary or label the work sandbox-only.",
+    "proof": "Design note, five expected outcomes and release conditions",
+    "reference": "YC: How to talk to users",
+    "question": {
+      "ask": "When should the acceptance rule be chosen?",
+      "options": [
+        "Before comparing the result",
+        "After picking the best run"
+      ],
+      "right": 0,
+      "why": "A prior rule reduces selective reporting."
+    },
+    "test": {
+      "ask": "What belongs in an acceptance test for missing data?",
+      "options": [
+        "A defined review or abstention outcome",
+        "A placeholder for a future answer"
+      ],
+      "why": "Expected failure behaviour is part of the feature contract.",
+      "right": 0
+    }
+  },
+  {
+    "n": 117,
+    "idea": "A thin working path tests assumptions across layers sooner than building every endpoint independently. A feature flag gives you a fallback.",
+    "experiment": "Implement one input through validation, a service and a user-visible result behind a disabled-by-default flag. Use synthetic records and a stub for external calls.",
+    "build": "Run the ordinary case plus a missing field. Turn the flag off and verify the old path still works. Record what remains stubbed.",
+    "proof": "Runnable branch, two tests and flag-off result",
+    "reference": "FastAPI tutorial",
+    "question": {
+      "ask": "What shows the fallback is usable?",
+      "options": [
+        "An actual run with the flag off",
+        "The flag's existence"
+      ],
+      "right": 0,
+      "why": "A switch can exist while the old path is broken."
+    },
+    "test": {
+      "ask": "What should a disabled feature flag restore?",
+      "options": [
+        "The previously working path",
+        "A forced error"
+      ],
+      "why": "Test both states before release.",
+      "right": 0
+    }
+  },
+  {
+    "n": 118,
+    "idea": "Integration changes who can reach a feature. Authorization must hold at the API and data layers even when the user interface hides a control.",
+    "experiment": "Connect the feature to a permitted test environment. Map allowed actions for owner, teammate and unrelated user. Keep unapproved work in the sandbox.",
+    "build": "Turn the matrix into tests. Verify read, write, denial and audit outcomes. Ask for review before any shared release.",
+    "proof": "Permission matrix and reviewed test results or sandbox record",
+    "reference": "OWASP API Security Top 10",
+    "question": {
+      "ask": "Does hiding a button enforce permissions?",
+      "options": [
+        "No, test the server decision",
+        "Yes, the action is invisible"
+      ],
+      "right": 0,
+      "why": "Other clients can reach the API."
+    },
+    "test": {
+      "ask": "A teammate can read but cannot change records. Which test matters?",
+      "options": [
+        "Attempt an edit and verify no write",
+        "Confirm a read succeeds twice"
+      ],
+      "why": "A successful read says nothing about edit permissions.",
+      "right": 0
+    }
+  },
+  {
+    "n": 119,
+    "idea": "Watching someone attempt a task reveals usability issues that a guided demo hides. Use neutral prompts and record where help was needed.",
+    "experiment": "Prepare a synthetic task and ask a willing tester to complete it without coaching. If unavailable, record a dry run and flag the missing feedback.",
+    "build": "Compare time, mistakes and requests for help with the baseline. Choose one change and record what would count as improvement.",
+    "proof": "Anonymized observations, one change and a retest plan",
+    "reference": "YC: How to talk to users",
+    "question": {
+      "ask": "Which prompt gives stronger evidence?",
+      "options": [
+        "Show how you would find this total",
+        "Click the totals tab now"
+      ],
+      "right": 0,
+      "why": "An unprompted action tests discoverability."
+    },
+    "test": {
+      "ask": "The tester needed hints to finish. What should you record?",
+      "options": [
+        "The step where assistance was needed",
+        "Only the eventual success"
+      ],
+      "why": "Recording the obstacle identifies what to improve next.",
+      "right": 0
+    }
+  },
+  {
+    "n": 120,
+    "idea": "A release candidate should be reproducible. Record exactly which code, data migration, model configuration and rollback target were tested.",
+    "experiment": "Tag a local candidate and run the acceptance cases, budget checks and permission suite. Document any known limitation and its owner.",
+    "build": "Rehearse rollback in staging. Verify old readers can still use the data after a change. Stop the release if rollback fails.",
+    "proof": "Version manifest, test record and rollback result",
+    "reference": "GitHub Actions documentation",
+    "question": {
+      "ask": "Which artifact should be promoted?",
+      "options": [
+        "The exact version that passed",
+        "An untested rebuild with extra edits"
+      ],
+      "right": 0,
+      "why": "Changes after testing invalidate the evidence."
+    },
+    "test": {
+      "ask": "Why keep an exact release manifest?",
+      "options": [
+        "To recover the tested model, index and code",
+        "To reduce the number of tests"
+      ],
+      "why": "Reproducing a release requires its complete version set.",
+      "right": 0
+    }
+  },
+  {
+    "n": 121,
+    "idea": "A limited rollout bounds exposure. Agreement should cover version, audience, monitoring, stop conditions and who can reverse the release.",
+    "experiment": "Obtain explicit approval for a real rollout. Without it, run the same exercise only in a sandbox. Select a small initial audience and define a rollback trigger.",
+    "build": "Enable the approved version or simulated flag. Run a smoke test, inspect errors and practise disabling it in the sandbox.",
+    "proof": "Release log naming environment, decision, scope and recovery owner",
+    "reference": "Amazon ECS developer guide",
+    "question": {
+      "ask": "No approval arrives. What can proceed?",
+      "options": [
+        "A sandbox rehearsal",
+        "A small live deployment"
+      ],
+      "right": 0,
+      "why": "A small release still affects real users."
+    },
+    "test": {
+      "ask": "The pilot is approved for two users. What should a third user see?",
+      "options": [
+        "The original workflow",
+        "The pilot as soon as any user is enabled"
+      ],
+      "why": "Check the selected cohort on each request.",
+      "right": 0
+    }
+  },
+  {
+    "n": 122,
+    "idea": "Usage and success measure different things. Track attempted tasks, completed tasks and errors over the same window. Separate real observations from simulated data.",
+    "experiment": "Instrument the agreed metric without storing sensitive text. Count unique attempts, successful outcomes and retries. Use a labelled replay if access is limited.",
+    "build": "Compare to the original baseline under similar conditions. Show denominators, time window and missing observations. Inspect one failed attempt.",
+    "proof": "Metric table with sample sizes and observation source",
+    "reference": "Langfuse documentation",
+    "question": {
+      "ask": "Five users retry a failed action twice. Does request count equal unique tasks?",
+      "options": [
+        "No, group attempts by task ID",
+        "Yes, each retry is a new task"
+      ],
+      "right": 0,
+      "why": "Retries can exaggerate adoption."
+    },
+    "test": {
+      "ask": "Which denominator makes two windows more comparable?",
+      "options": [
+        "Completed tasks per observed day",
+        "Raw events from differently sized windows"
+      ],
+      "why": "Normalizing time avoids confusing duration with demand.",
+      "right": 0
+    }
+  },
+  {
+    "n": 123,
+    "idea": "A good fix starts with a reproducible symptom. A failing test gives evidence that the change addressed the cause and prevents recurrence.",
+    "experiment": "Choose one reported issue or a synthetic failure. Reproduce it with a minimal fixture. Save the failing test before changing the code.",
+    "build": "Apply one small fix. Run the whole acceptance set, compare the original metric and document any remaining issue.",
+    "proof": "Failing and passing test plus before-and-after measurements",
+    "reference": "pytest documentation",
+    "question": {
+      "ask": "Which evidence ties a patch to a defect?",
+      "options": [
+        "The same reproduction passes after the fix",
+        "More lines of code changed"
+      ],
+      "right": 0,
+      "why": "Keep the input constant to isolate the effect."
+    },
+    "test": {
+      "ask": "How can a bug fix leave total scores unchanged?",
+      "options": [
+        "One gain can hide a regression",
+        "It cannot affect individual cases"
+      ],
+      "why": "Compare outcomes by case ID before drawing conclusions.",
+      "right": 0
+    }
+  },
+  {
+    "n": 124,
+    "idea": "A credible case study separates what you personally built, what the team contributed and what remains uncertain. A sandbox result is useful when labelled accurately.",
+    "experiment": "Write the problem, measured baseline, rejected alternative, implementation and result. Include sample size, versions and one failure. Remove private details.",
+    "build": "Create a 90-second synthetic demo. Verify all claims against evidence and seek permission before sharing any product material. Keep a private version if needed.",
+    "proof": "Redacted case study, demo and explicit ownership statement",
+    "reference": "GitHub Skills",
+    "question": {
+      "ask": "Can simulated time savings be described as observed customer results?",
+      "options": [
+        "No, identify the simulation",
+        "Yes, if the feature works"
+      ],
+      "right": 0,
+      "why": "The setting determines what you can claim."
+    },
+    "test": {
+      "ask": "You improved a sandbox demo by 40 percent. What belongs in the story?",
+      "options": [
+        "The setting, baseline and sample size",
+        "An unqualified customer-impact claim"
+      ],
+      "why": "The result applies to the environment you measured.",
+      "right": 0
+    }
+  },
+  {
+    "n": 125,
+    "idea": "A reviewer should be able to understand the task, inspect one difficult decision and reproduce a result without reading the entire repository.",
+    "experiment": "Prepare three short pages for document Q&A, the agent comparison and the product component. Add setup steps, test commands, architecture, one failure and a metric to each.",
+    "build": "Record a short walkthrough using synthetic data. Check links in a clean browser. Prepare a post and two targeted applications for your review.",
+    "proof": "Three verified pages, a demo and two application drafts",
+    "reference": "GitHub Skills",
+    "question": {
+      "ask": "Which detail makes a benchmark reproducible?",
+      "options": [
+        "Dataset version and run command",
+        "A screenshot of a high score alone"
+      ],
+      "right": 0,
+      "why": "The reader needs the inputs and procedure."
+    },
+    "test": {
+      "ask": "What helps a reviewer reproduce your demo?",
+      "options": [
+        "One setup path with known expected output",
+        "A long list of unrelated dependencies"
+      ],
+      "why": "A small working example makes the main result inspectable.",
+      "right": 0
+    }
+  },
+  {
+    "n": 126,
+    "idea": "Interview exercises test how you clarify requirements, choose data structures and validate edge cases. State assumptions about duplicates and missing values first.",
+    "experiment": "Without hints, group invoice totals by owner in Python and SQL. Handle missing totals and duplicate events. Time-box each attempt to 30 minutes.",
+    "build": "Compare both implementations on empty input, duplicate IDs and two owners. Explain complexity and which index you would try.",
+    "proof": "Two solutions, matching results and one corrected mistake",
+    "reference": "PostgreSQL tutorial",
+    "question": {
+      "ask": "Why deduplicate before summing retried events?",
+      "options": [
+        "To avoid counting the same payment twice",
+        "To sort owners alphabetically"
+      ],
+      "right": 0,
+      "why": "Repeated delivery does not imply a second payment."
+    },
+    "test": {
+      "ask": "Two payments have the same amount and different event IDs. How many should be counted?",
+      "options": [
+        "Two",
+        "One"
+      ],
+      "why": "Deduplicate by event identity rather than amount.",
+      "right": 0
+    }
+  },
+  {
+    "n": 127,
+    "idea": "Good system design starts with constraints. Questions per second, acceptable latency, cost and data isolation determine which optimizations matter.",
+    "experiment": "Sketch a multi-user document assistant for ten requests per second. Estimate daily calls assuming steady traffic. Set a latency and cost target with explicit units.",
+    "build": "Handle a tenfold burst and a model outage. Identify the first bottleneck and a degraded mode. Present the trade-off in five minutes.",
+    "proof": "Diagram, capacity arithmetic and failure response",
+    "reference": "AWS getting started",
+    "question": {
+      "ask": "At ten requests per second for one minute, how many arrive?",
+      "options": [
+        "600",
+        "60"
+      ],
+      "right": 0,
+      "why": "Rate multiplied by seconds gives request count."
+    },
+    "test": {
+      "ask": "Ten arrivals per second exceed capacity by four per second. How much backlog grows in five seconds?",
+      "options": [
+        "20 jobs",
+        "50 jobs"
+      ],
+      "why": "Only the unserved difference accumulates.",
+      "right": 0
+    }
+  },
+  {
+    "n": 128,
+    "idea": "A discovery conversation should reveal the current workflow, the cost of failure and who can approve a change. Agree on a small trial before selecting tools.",
+    "experiment": "Role-play a customer asking for an autonomous finance assistant. Ask about the last exception, current review steps and unacceptable outcomes.",
+    "build": "Propose a narrow pilot with a manual fallback, sample size and decision date. Restate the plan in a short follow-up draft.",
+    "proof": "Discovery notes, scope exclusions and pilot success rule",
+    "reference": "YC: How to talk to users",
+    "question": {
+      "ask": "Which question reveals existing work?",
+      "options": [
+        "Walk me through the last exception",
+        "Would you like a chatbot?"
+      ],
+      "right": 0,
+      "why": "A real example exposes constraints."
+    },
+    "test": {
+      "ask": "A customer wants full automation. Which constraint should you explore first?",
+      "options": [
+        "Which mistakes require human review",
+        "Which chart colour to use"
+      ],
+      "why": "Understand the cost of a wrong action before deciding on autonomy.",
+      "right": 0
+    }
+  },
+  {
+    "n": 129,
+    "idea": "A mock interview is useful when scores refer to observable behaviour. Set the rubric before starting and include a follow-up that changes a requirement.",
+    "experiment": "Run a timed session with 25 minutes of coding, 30 of design, 20 of project defence and 15 of customer scoping. Use a peer or record yourself.",
+    "build": "Score correctness, clarity, tests and trade-offs against written examples. Repeat the weakest response with a changed constraint.",
+    "proof": "Rubric, two weak points and a better second attempt",
+    "reference": "GitHub Skills",
+    "question": {
+      "ask": "How do you test whether the explanation transfers?",
+      "options": [
+        "Change a constraint and repeat",
+        "Memorize the original answer"
+      ],
+      "right": 0,
+      "why": "A new constraint requires fresh reasoning."
+    },
+    "test": {
+      "ask": "What makes a second mock interview more informative?",
+      "options": [
+        "Changing one requirement and defending the trade-off",
+        "Repeating a memorized script"
+      ],
+      "why": "The change reveals whether you can adapt the solution.",
+      "right": 0
+    }
+  },
+  {
+    "n": 130,
+    "idea": "Progress is easiest to see by repeating an early task without the original instructions. A next step should target a specific observed weakness.",
+    "experiment": "Rebuild the expense classifier from a blank file without hints. Run fresh synthetic inputs. Compare your tests, time, failure handling and explanation with week four.",
+    "build": "Audit the three demos and their evidence. Choose one gap, set a four-week practice plan with weekly deliverables and schedule a fresh assessment.",
+    "proof": "Rebuild comparison, portfolio links and a dated 30-day plan",
+    "reference": "GitHub Skills",
+    "question": {
+      "ask": "Which next goal has a verifiable endpoint?",
+      "options": [
+        "Reduce false passes on a new labelled set by a stated date",
+        "Learn more AI tools"
+      ],
+      "right": 0,
+      "why": "A fixed evaluation and date let you check progress."
+    },
+    "test": {
+      "ask": "Which comparison best measures independent growth?",
+      "options": [
+        "The same new tasks under comparable assistance rules",
+        "Hours logged across two months"
+      ],
+      "why": "Keep the difficulty and assistance comparable so differences are meaningful.",
+      "right": 0
+    }
+  }
+]

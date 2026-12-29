@@ -1,8 +1,9 @@
 "use client";
+import { PageTitle } from "./Grove";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { savePractice, useLearn } from "@/lib/learn";
-import { daysUntilNext, LEVELS, PRACTICE_GAP_DAYS, practiceQueue, skillLevels, type PracticeItem } from "@/lib/rules";
+import { saveEvidence, savePractice, useLearn } from "@/lib/learn";
+import { daysUntilNext, LEVELS, shuffleQuestion, practiceQueue, skillLevels, type PracticeItem } from "@/lib/rules";
 import { Quiz } from "./Quiz";
 import s from "./Practice.module.css";
 
@@ -14,12 +15,12 @@ const days = (n: number) => n === 1 ? "tomorrow" : `in ${n} days`;
 export function Practice() {
   const L = useLearn();
   const queue = practiceQueue(L.written, L.progress, L.answers), due = queue.filter((i) => i.due);
-  const levels = skillLevels(L.written, L.progress, L.answers);
+  const levels = skillLevels(L.written, L.progress, L.answers, L.evidence);
   const [size, setSize] = useState(4), [skill, setSkill] = useState("");
   const [round, setRound] = useState<Round | null>(null), [at, setAt] = useState(0);
 
   const begin = (items: PracticeItem[]) => {
-    setRound({ items, picks: [], before: Object.fromEntries(levels.map((l) => [l.name, l.level])) });
+    setRound({ items: items.map(x => ({ ...x, q: shuffleQuestion(x.q) })), picks: [], before: Object.fromEntries(levels.map((l) => [l.name, l.level])) });
     setAt(0);
   };
   const item = round?.items[at], picked = round && item ? round.picks[at] : undefined;
@@ -42,7 +43,7 @@ export function Practice() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const intro = <div><h1>Practice</h1><p className="read" style={{ marginTop: 8 }}>Questions from lessons you finished come back a few days after you answer them, so they stick.</p></div>;
+  const intro = <div><PageTitle stage={4}>Practice</PageTitle><p className="read" style={{ marginTop: 8 }}>Questions from lessons you finished come back a few days after you answer them, so they stick.</p></div>;
 
   return (
     <div className="col gap">
@@ -146,7 +147,7 @@ export function Practice() {
               const was = r.before[n] ?? 0, now = after[n] ?? 0;
               return <p key={n} className={s.moved}><strong>{n}</strong><span className={now > was ? s.up : now < was ? s.down : s.soft}>{now === was ? `Stays ${LEVELS[now]}` : `${LEVELS[was]} → ${LEVELS[now]}`}</span></p>;
             })}
-            <p className={s.soft}>These questions come back in {PRACTICE_GAP_DAYS} days.</p>
+            <p className={s.soft}>Missed questions return tomorrow. Correct reviews return after 3, 7, 14 and then 30 days.</p>
           </div>
         </div>
         <div className={s.actions}>
@@ -164,17 +165,28 @@ export function Practice() {
     return (
       <section aria-labelledby="skills-h">
         <h2 id="skills-h">Your skills</h2>
-        <p className={s.soft} style={{ margin: "4px 0 8px" }}>Two right answers in a row raise a skill one level. Two wrong in a row lower it.</p>
+        <p className={s.soft} style={{ margin: "4px 0 8px" }}>For Mastered, complete the skill, record an independent rebuild and pass every question on three scheduled rounds. Early repeats do not count. A miss resets that question.</p>
         {!reached.length && <p>Skills show here once you start a lesson.</p>}
         {reached.map((l) => {
           const mine = queue.filter((i) => i.skill === l.name), waiting = mine.filter((i) => i.due).length;
+          const record = L.evidence[l.rebuild];
           return (
-            <div key={l.name} className="skill">
+            <div key={l.name}><div className="skill">
               <strong>{l.name}<small className={s.sub}>{!mine.length ? "Finish a lesson to practise it" : waiting ? `${waiting} waiting` : "Nothing waiting"}</small></strong>
               <span>{LEVELS[l.level]}</span>
               <div aria-hidden>{[1, 2, 3, 4].map((n) => <i key={n} className={n <= l.level ? "on" : undefined} />)}</div>
               {mine.length ? <button className={`btn ${s.practise}`} onClick={() => { begin(mine.slice(0, 10)); window.scrollTo({ top: 0 }); }} aria-label={`Practise ${l.name}`}>Practise</button> : null}
             </div>
+            {l.complete && <details style={{padding:"8px 0 16px"}}>
+              <summary>Independent work for {l.name}</summary>
+              <div className="col">
+                <p>Use 20 minutes of a review block. Rebuild one task from this skill with a changed input, without hints or AI. For a design task, defend a new constraint. Record a test, commit or concrete result.</p>
+                <label>Evidence for {l.name}
+                  <input className="field" maxLength={2000} value={record?.link ?? ""} onChange={e=>saveEvidence(l.rebuild,{link:e.target.value,done:false})}/>
+                </label>
+                <label className="tick"><input type="checkbox" disabled={!record?.link.trim()} checked={!!record?.done} onChange={e=>saveEvidence(l.rebuild,{done:e.target.checked})}/>I checked this work independently.</label>
+              </div>
+            </details>}</div>
           );
         })}
         {later.length > 0 && (

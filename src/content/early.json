@@ -1,0 +1,42 @@
+{
+  "3": [
+    "Linux shell basics",
+    "In the tracker folder, use pwd and ls -la. Use head to inspect a source file and grep to find a variable. Explain what a leading dot and the execute bit mean.",
+    "Record the working directory and one command that located a line of code."
+  ],
+  "14": [
+    "Isolate a category suggester",
+    "Keep category suggestions separate from saving expenses. Write suggest(description) with one rule for transport and an unknown fallback. Ask a potential user how they currently correct a wrong category, or record a hypothesis.",
+    "Show that importing the module performs no file writes. Save one anonymized workflow observation."
+  ],
+  "15": [
+    "Build a tiny labelled dataset",
+    "Save six invented purchases in JSON with description and expected category. Use transport, food and unknown. Include an ambiguous shop name and a record with no description.",
+    "Load the file and verify all six labels survive a round trip."
+  ],
+  "17": [
+    "Score the rule before trying AI",
+    "Use pytest to check one match, one miss and a blank description. Count exact matches on the six examples. Keep the labels out of the function inputs.",
+    "Record the baseline as a fraction and the first error."
+  ],
+  "19": [
+    "First AI experiment",
+    "Within this project hour, compare your rules with a model on the same six descriptions. Send only synthetic text. Request one allowed label or unknown. Use a local model, a budgeted API or the offline replay below. A replay tests your scoring code and does not measure a live model.",
+    "Record both scores, one disagreement and a fallback for invalid responses. Require the user to confirm a suggestion before saving."
+  ],
+  "21": [
+    "Compare sequential and concurrent waits",
+    "Use asyncio.sleep(0.1) to simulate three slow responses. Time a loop with await, then run the same work with asyncio.gather. Check all results are preserved. Give each call a timeout.",
+    "Save both timings and explain why overlapping waits helps."
+  ],
+  "22": [
+    "Bound concurrent calls",
+    "Wrap the awaited operation in async with asyncio.Semaphore(2) using one shared semaphore created before the calls. Track active calls in a try/finally block. Run six fakes, including one timeout.",
+    "Demonstrate that the peak is at most two and a timeout releases its slot."
+  ],
+  "41": [
+    "Inspect a Linux container",
+    "Inside the running demo container use id, pwd and ls -l to inspect ownership. Check the application runs as a non-root user and can read its files. Use docker logs from the host.",
+    "Capture the user ID and one redacted log entry without secrets."
+  ]
+}

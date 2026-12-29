@@ -14,7 +14,10 @@ export function stepDone(lesson: Lesson, p: Progress, step: number): boolean {
   switch (step) {
     case 0: return lesson.topics.every((t, i) => p.answers["t" + i] === t.q.right);
     case 1: return p.code_done;
-    case 2: return lesson.build.tasks.every((_, i) => p.tasks[i]) && (!lesson.build.proof || p.proof.trim().length > 0);
+    case 2:
+      if (lesson.n <= 49 && p.tasks.online)
+        return !!(p.tasks.recorded && p.tasks.compared && p.tasks.reflected && p.proof.trim());
+      return lesson.build.tasks.every((_, i) => p.tasks[i]) && (!lesson.build.proof || p.proof.trim().length > 0);
     case 3: return lesson.check.every((q, i) => p.answers["c" + i] === q.right);
     default: return p.explanation.trim().length > 0;
   }
@@ -34,55 +37,72 @@ export function nextLesson(finished: Set<number>): number {
 }
 
 export const started = (p: Progress | undefined) =>
-  !!p && (p.step > 0 || p.topic > 0 || p.code !== null || p.explanation !== "" || Object.keys(p.answers).length > 0 || Object.keys(p.tasks).length > 0);
+  !!p && (p.step > 0 || p.topic > 0 || p.code !== null || p.proof !== "" || p.explanation !== "" || Object.keys(p.answers).length > 0 || Object.keys(p.tasks).length > 0);
 
 /** The little that every page needs to know about a written lesson. */
-export type Summary = Pick<Lesson, "n" | "title" | "skill" | "practice">;
+export type Summary = Pick<Lesson, "n" | "title" | "skill" | "practice"> & {reading?: string};
 
 const questionId = (n: number, i: number) => `${n}-${i}`;
 
-/** Level 0 to 4 for every skill that has a written lesson. */
-export function skillLevels(lessons: Pick<Lesson, "n" | "skill">[], progress: Record<number, Progress>, answers: PracticeAnswer[]) {
-  const skills = [...new Set(lessons.map((l) => l.skill))];
-  const ordered = [...answers].sort((a, b) => a.answered_at.localeCompare(b.answered_at));
-  return skills.map((name) => {
-    const own = lessons.filter((l) => l.skill === name);
-    const finished = own.filter((l) => progress[l.n]?.finished_at);
-    if (!finished.length) return { name, level: own.some((l) => started(progress[l.n])) ? 1 : 0 };
-    let level = finished.some((l) => progress[l.n].answer_shown) ? 2 : 3;
-    let right = 0, wrong = 0;
-    for (const a of ordered) {
-      if (!own.some((l) => a.question.startsWith(l.n + "-"))) continue;
-      if (a.correct) { right++; wrong = 0; } else { wrong++; right = 0; }
-      if (right === 2) { level = Math.min(4, level + 1); right = 0; }
-      if (wrong === 2) { level = Math.max(1, level - 1); wrong = 0; }
+export function shuffledIndices(size: number, random = Math.random) {
+  const order = Array.from({ length: size }, (_, i) => i);
+  for (let i = size - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+export function shuffleQuestion(q: Question): Question {
+  const order = shuffledIndices(q.options.length);
+  return { ...q, options: order.map(i => q.options[i]), right: order.indexOf(q.right) };
+}
+
+const DAY = 86_400_000;
+const intervals = [3, 7, 14, 30];
+type History = { at: number; dueAt: number; passes: number };
+
+// An early repeat cannot advance a question or postpone its due date.
+function history(answers: PracticeAnswer[]) {
+  const result = new Map<string, History>();
+  for (const a of [...answers].sort((a,b) => Date.parse(a.answered_at) - Date.parse(b.answered_at))) {
+    const at = Date.parse(a.answered_at), prev = result.get(a.question);
+    if (!Number.isFinite(at) || (a.correct && prev && at < prev.dueAt)) continue;
+    const passes = a.correct ? (prev?.passes ?? 0) + 1 : 0;
+    const wait = passes ? intervals[Math.min(passes,intervals.length)-1] : 1;
+    result.set(a.question, { at, dueAt: at + wait * DAY, passes });
+  }
+  return result;
+}
+
+export function skillLevels(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[],
+  evidence: Record<string,{done: boolean; link: string}> = {}) {
+  const records = history(answers);
+  return [...new Set(lessons.map(l => l.skill))].map(name => {
+    const own = lessons.filter(l => l.skill === name);
+    const finished = own.filter(l => progress[l.n]?.finished_at);
+    const rebuild = "rebuild-" + own[0].n;
+    const complete = finished.length === own.length;
+    const independent = evidence[rebuild]?.done && evidence[rebuild].link.trim().length > 0;
+    const passes = finished.flatMap(l => l.practice.map((_, i) => records.get(questionId(l.n, i))?.passes));
+    let level = own.some(l => started(progress[l.n])) ? 1 : 0;
+    if (finished.length) {
+      const usedAnswer = finished.some(l => progress[l.n].answer_shown);
+      level = passes.some(v => v === 0) || (usedAnswer && !passes.every(v => v)) ? 2 : 3;
+      if (complete && independent && passes.length >= 2 && passes.every(v => v && v >= 3)) level = 4;
     }
-    return { name, level };
+    return { name, level, rebuild, complete };
   });
 }
 
-export type PracticeItem = { id: string; skill: string; lesson: number; q: Question; due: boolean };
+export type PracticeItem = { id: string; skill: string; lesson: number; q: Question; due: boolean; dueAt: number };
 
-/** Days before a practised question is due again. */
-export const PRACTICE_GAP_DAYS = 3;
-const DAY = 86_400_000;
-
-function lastAnswered(answers: PracticeAnswer[]) {
-  const last = new Map<string, string>();
-  for (const a of answers) if ((last.get(a.question) ?? "") < a.answered_at) last.set(a.question, a.answered_at);
-  return last;
-}
-
-/** Every question from finished lessons, never-asked first, then the ones asked longest ago. Due means never asked, or last asked PRACTICE_GAP_DAYS or more ago. */
 export function practiceQueue(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): PracticeItem[] {
-  const last = lastAnswered(answers), since = now - PRACTICE_GAP_DAYS * DAY;
-  return lessons
-    .filter((l) => progress[l.n]?.finished_at)
-    .flatMap((l) => l.practice.map((q, i) => {
-      const id = questionId(l.n, i), at = last.get(id);
-      return { id, skill: l.skill, lesson: l.n, q, due: !at || Date.parse(at) <= since };
-    }))
-    .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""));
+  const records = history(answers);
+  return lessons.filter(l => progress[l.n]?.finished_at).flatMap(l => l.practice.map((q,i) => {
+    const id = questionId(l.n,i), dueAt = records.get(id)?.dueAt ?? 0;
+    return { id, skill: l.skill, lesson: l.n, q, due: dueAt <= now, dueAt };
+  })).sort((a,b) => a.dueAt - b.dueAt);
 }
 
 /** A round of practice, oldest first, from one skill or from all of them. */
@@ -97,7 +117,6 @@ export function duePractice(lessons: Summary[], progress: Record<number, Progres
 
 /** Whole days until the next question that is not due yet comes back, or null when there is none. */
 export function daysUntilNext(lessons: Summary[], progress: Record<number, Progress>, answers: PracticeAnswer[], now = Date.now()): number | null {
-  const last = lastAnswered(answers);
-  const waits = practiceQueue(lessons, progress, answers, now).filter((i) => !i.due).map((i) => Date.parse(last.get(i.id)!) + PRACTICE_GAP_DAYS * DAY - now);
+  const waits = practiceQueue(lessons, progress, answers, now).filter(i => !i.due).map(i => i.dueAt - now);
   return waits.length ? Math.max(1, Math.ceil(Math.min(...waits) / DAY)) : null;
 }

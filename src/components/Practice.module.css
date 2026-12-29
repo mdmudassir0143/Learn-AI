@@ -1,4 +1,4 @@
-.panel { background: #fce8ef; border-radius: 20px; padding: clamp(18px, 3.2vw, 32px); display: flex; flex-direction: column; gap: 20px; }
+.panel { background: #e6f1e2; border-radius: 20px; padding: clamp(18px, 3.2vw, 32px); display: flex; flex-direction: column; gap: 20px; }
 .big { font-size: clamp(24px, 3.4vw, 30px); }
 .soft { color: var(--soft); font-size: 15px; }
 .panel .soft { margin-top: 4px; }

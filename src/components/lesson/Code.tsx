@@ -21,7 +21,7 @@ function Hints({ hints, shown, p, more, answer }: { hints: string[]; shown: numb
   );
 }
 
-function Write({ n, e, p }: Props<CodeExercise>) {
+export function Write({ n, e, p }: Props<CodeExercise>) {
   const code = p.code ?? e.starter;
   const [status, setStatus] = useState<RunStatus | "failed" | null>(null), [result, setResult] = useState<RunResult | null>(null), [shown, setShown] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null), leave = useRef(false), here = useRef(true), cursor = useRef<number | null>(null);
@@ -63,7 +63,7 @@ function Write({ n, e, p }: Props<CodeExercise>) {
       </div>
       <div className="col">
         <label htmlFor="code">{e.file}</label>
-        <textarea id="code" ref={box} className="editor" value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off" maxLength={50000} aria-describedby="code-help" onKeyDown={keys} onChange={(ev) => write(ev.target.value)} />
+        <textarea id="code" ref={box} className="editor" value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="soft" maxLength={50000} aria-describedby="code-help" onKeyDown={keys} onChange={(ev) => write(ev.target.value)} />
         <p id="code-help" className="small soft">Tab adds spaces. To move on with the keyboard, press Escape, then Tab.</p>
         <div className="row"><button className="btn dark" disabled={busy} onClick={run}>{status === "failed" ? "Try again" : e.runLabel}</button><button className="link" onClick={() => { if (code !== e.starter) write(e.starter); }}>Start over</button></div>
         <div role="status" className="col">

@@ -1,22 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible, Familjen_Grotesk } from "next/font/google";
 import { Shell } from "@/components/Shell";
 import { LESSONS, PREVIEWS } from "@/content";
 import "./globals.css";
 
-const body = Atkinson_Hyperlegible({ variable: "--font-body", subsets: ["latin"], weight: ["400", "700"] });
-const head = Familjen_Grotesk({ variable: "--font-head", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Learn AI engineering", template: "%s | Learn AI engineering" },
+  title: { default: "Grove · AI engineering", template: "%s | Grove · AI engineering" },
   description: "130 lessons in order. Each one tells you what to learn, what to leave out and what to build.",
 };
-export const viewport: Viewport = { themeColor: "#eef0f7" };
+export const viewport: Viewport = { themeColor: "#fcfbf5" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const written = LESSONS.map(({ n, title, skill, practice }) => ({ n, title, skill, practice }));
+  const written = LESSONS.map(({ n, title, skill, practice, topics }) => ({ n, title, skill, practice, reading:topics[0]?.link?.name }));
   return (
-    <html lang="en" className={`${body.variable} ${head.variable}`}>
+    <html lang="en">
       <body><Shell written={written} previews={[...PREVIEWS]}>{children}</Shell></body>
     </html>
   );

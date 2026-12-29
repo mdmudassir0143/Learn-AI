@@ -3,7 +3,7 @@ import { useState } from "react";
 import { STEPS } from "@/lib/rules";
 import { useSnapshot } from "@/lib/learn";
 import { signIn } from "@/lib/session";
-import { CodeFigure } from "./figure/CodeFigure";
+import { Plant } from "./Grove";
 import s from "./SignIn.module.css";
 
 export function SignIn() {
@@ -13,7 +13,7 @@ export function SignIn() {
   return (
     <div className={s.page}>
       <main className={s.paper}>
-        <span className={s.wordmark}>Learn AI engineering</span>
+        <span className="brand"><Plant stage={4} />Grove</span>
         <div className={s.copy}>
           <h1>From Python basics to shipping AI features</h1>
           <p className={s.lede}>A 27-week course you take one short lesson at a time</p>
@@ -29,10 +29,7 @@ export function SignIn() {
           <ol className={s.steps}>{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
         </div>
       </main>
-      <aside className={s.desk} aria-label="A preview of the course">
-        <CodeFigure />
-        <p className={s.caption}>Week 2 ends with this function. Point at a line to lift it</p>
-      </aside>
+      <div className={s.desk} aria-hidden />
     </div>
   );
 }

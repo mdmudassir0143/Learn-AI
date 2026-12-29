@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("skip a certification, see the next one, bring it back, and mark one passed", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "More", exact:true }).click();
   await page.getByRole("link", { name: "Certifications" }).first().click();
   const hero = page.getByRole("region", { name: "Your next certification" });
   await expect(hero.getByRole("heading", { name: /PCEP/ })).toBeVisible();
@@ -29,4 +30,14 @@ test("skip a certification, see the next one, bring it back, and mark one passed
   await skipped.getByRole("listitem").filter({ hasText: "PCEP" }).getByRole("button", { name: "Bring back" }).click();
   await expect(hero.getByRole("heading", { name: /PCEP/ })).toBeVisible();
   await page.screenshot({ path: "test-results/shots/certifications.png", fullPage: true });
+});
+test("filter credentials and return to the recommended lesson",async({page})=>{
+  await page.goto("/certifications");
+  await page.getByLabel("Find a certification").fill("Claude API");
+  await page.getByRole("button",{name:/Building with the Claude API/}).click();
+  await expect(page.getByText("Readiness check")).toBeVisible();
+  await page.getByRole("button",{name:"I passed this"}).click();
+  await page.getByRole("group",{name:"Show"}).getByRole("button",{name:"Earned"}).click();
+  await page.getByRole("link",{name:"Review lesson 55"}).click();
+  await expect(page).toHaveURL(/lesson\/55$/);
 });

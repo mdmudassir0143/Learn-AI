@@ -1,0 +1,198 @@
+[
+  {
+    "prompt": "Change the amount and rerun the script. Which values survive a fresh run?",
+    "source": "amount = 85\nlabel = \"Metro\"\nprint(label, amount)"
+  },
+  {
+    "prompt": "Add a negative expense and a zero. Which entries are accepted?",
+    "source": "for amount in [12, -4, 20]:\n    if amount > 0:\n        print(\"Saved\", amount)"
+  },
+  {
+    "prompt": "Edit a feature branch, then copy its snapshot into main. When does main change?",
+    "source": "main = [\"tracker.py\"]\nfeature = main.copy()\nfeature.append(\"tests.py\")\nprint(main, feature)"
+  },
+  {
+    "prompt": "Try mixed case and an amount of 9.5. How many decimal places does the receipt show?",
+    "source": "label = \"  tea \"\namount = 4\nprint(f\"{label.strip().title()} — {amount:.2f}\")"
+  },
+  {
+    "prompt": "Append a third expense. Predict which item appears first and the new total.",
+    "source": "rows = [(\"Tea\", 8), (\"Train\", 30)]\nfor name, cost in rows:\n    print(name, cost)\nprint(sum(cost for name, cost in rows))"
+  },
+  {
+    "prompt": "Add a duplicate category and a new category. Which count changes?",
+    "source": "rows = [{\"tag\":\"food\"}, {\"tag\":\"travel\"}]\nprint(len(rows), {r[\"tag\"] for r in rows})"
+  },
+  {
+    "prompt": "Call the function twice with different lists. Why return a value before printing?",
+    "source": "def total(amounts):\n    return sum(amounts)\nprint(total([3, 7]) + 2)"
+  },
+  {
+    "prompt": "Change the threshold and reverse the sort. Does the source list change?",
+    "source": "costs = [50, 7, 20, 1]\nprint(sorted([c for c in costs if c >= 7]))\nprint(costs)"
+  },
+  {
+    "prompt": "Add a travel refund. Compare each category and the grand total.",
+    "source": "totals = {}\nfor tag, cost in [(\"travel\", 25), (\"tea\", 5), (\"tea\", 7)]:\n    totals[tag] = totals.get(tag, 0) + cost\nprint(totals, sum(totals.values()))"
+  },
+  {
+    "prompt": "Change to a direct import of mean and call it without the module prefix.",
+    "source": "import statistics\nprint(statistics.mean([10, 30, 50]))"
+  },
+  {
+    "prompt": "Create a second expense. Change its amount and verify the first is untouched.",
+    "source": "from dataclasses import dataclass\n@dataclass\nclass Expense:\n    cents: int\na = Expense(300)\nprint(a)"
+  },
+  {
+    "prompt": "Try two strings in place of numbers. What do the type annotations promise and what does Python do?",
+    "source": "def add(a: int, b: int) -> int:\n    \"\"\"Combine two amounts in cents.\"\"\"\n    return a + b\nprint(add(1, 2), add.__doc__)"
+  },
+  {
+    "prompt": "Replace the missing field with a valid one. How do you find the failing key?",
+    "source": "row = {\"cost\": 7}\ntry:\n    print(row[\"amount\"])\nexcept KeyError as error:\n    print(\"Missing\", error, \"available\", list(row))"
+  },
+  {
+    "prompt": "Add a bus rule without changing the reporting code. Test an unknown item.",
+    "source": "def suggest(text):\n    return \"travel\" if \"metro\" in text.lower() else \"unknown\"\nfor item in [\"Metro\", \"Bus\"]:\n    print(item, suggest(item))"
+  },
+  {
+    "prompt": "Add a second row before encoding. Check the decoded value and type.",
+    "source": "import json\nrows = [{\"cents\": 450}]\nsaved = json.dumps(rows)\nprint(saved, json.loads(saved) == rows)"
+  },
+  {
+    "prompt": "Replace the broken JSON with an empty array. Should that trigger recovery?",
+    "source": "import json\nfor raw in [None, \"[\", \"[1]\"]:\n    try:\n        print(json.loads(raw))\n    except (TypeError, ValueError) as err:\n        print(type(err).__name__)"
+  },
+  {
+    "prompt": "Change the expected total to make one assertion fail. Fix it and add an empty list case.",
+    "source": "def test_total():\n    assert sum([7, 3]) == 10\ntest_total()\nprint(\"Test passed\")"
+  },
+  {
+    "prompt": "Replace the fixture factory with shared data. Can one test affect the next?",
+    "source": "def fixture():\n    return {\"expenses\": []}\na = fixture()\na[\"expenses\"].append(8)\nprint(a, fixture())"
+  },
+  {
+    "prompt": "Change one prediction to unknown and compare the score. Which part could live in its own module?",
+    "source": "def score(labels, predictions):\n    return sum(a == b for a,b in zip(labels, predictions))\nprint(score([\"food\",\"travel\"], [\"food\",\"food\"]), \"of 2\")"
+  },
+  {
+    "prompt": "Change the request method or ID and compare the response status.",
+    "source": "routes = {(\"GET\", 7): (200, \"Invoice\")}\nprint(routes.get((\"GET\", 7), (404, \"Missing\")))"
+  },
+  {
+    "prompt": "Compare two timeout budgets. Which successful response would now time out?",
+    "source": "timeout = 2\nfor delay in [1, 2.5, 4]:\n    print(delay, \"timeout\" if delay > timeout else \"received\")"
+  },
+  {
+    "prompt": "Change the path ID and preview length separately. Which selects the document?",
+    "source": "docs = {7:\"Receipt\", 8:\"Invoice\"}\ndef preview(doc_id, limit=3):\n    return docs[doc_id][:limit]\nprint(preview(7, limit=4))"
+  },
+  {
+    "prompt": "Omit a title or provide a number. Which simulated request fails validation?",
+    "source": "for row in [{\"title\":\"Taxi\"}, {}]:\n    valid = isinstance(row.get(\"title\"), str)\n    print(201 if valid else 422)"
+  },
+  {
+    "prompt": "Add a missing error response to the contract. Can a client handle every returned status?",
+    "source": "documented = {200, 422}\nreturned = {200, 404, 422}\nprint(\"Undocumented\", returned - documented)"
+  },
+  {
+    "prompt": "Filter by a second owner. Compare the result with sorting by ID descending.",
+    "source": "rows = [(3, \"A\"), (1, \"A\"), (2, \"B\")]\nprint(sorted(i for i, owner in rows if owner == \"A\"))"
+  },
+  {
+    "prompt": "Add an owner with no documents. Compare an inner join with keeping unmatched rows.",
+    "source": "owners = {1:\"Ali\", 2:\"Sam\"}\ndocs = [1, 1, 3]\nprint([(name, docs.count(i)) for i,name in owners.items() if i in docs])"
+  },
+  {
+    "prompt": "Update one row and remove it by ID. Verify that the other record survives.",
+    "source": "rows = {1:\"A\", 2:\"B\"}\nrows[1] = \"Draft\"\nprint(rows)\ndel rows[1]\nprint(rows)"
+  },
+  {
+    "prompt": "Use a missing ID. How should the route translate the repository result?",
+    "source": "def lookup(store, key):\n    return store.get(key)\nrow = lookup({7:\"Invoice\"}, 7)\nprint(200 if row else 404, row)"
+  },
+  {
+    "prompt": "Simulate a failure before commit. Compare the working copy and saved state.",
+    "source": "saved = {1: 40, 2: 10}\ndraft = saved.copy()\ndraft[1] -= 5\ndraft[2] += 5\ncommit = True\nif commit:\n    saved = draft\nprint(saved)"
+  },
+  {
+    "prompt": "Delete a parent. Which document IDs become orphaned?",
+    "source": "owners = {1, 2}\ndoc_owner = {7:1, 8:2, 9:2}\nprint([i for i,o in doc_owner.items() if o not in owners])"
+  },
+  {
+    "prompt": "Add an empty title or duplicate ID. How many inserts satisfy both constraints?",
+    "source": "seen = set()\nfor i,title in [(1,\"A\"),(1,\"B\"),(2,\"\")]:\n    if i not in seen and title.strip():\n        seen.add(i)\nprint(seen)"
+  },
+  {
+    "prompt": "Add an existing status and rerun the backfill. Did you overwrite valid data?",
+    "source": "rows = [{\"id\":1}, {\"id\":2,\"status\":\"sent\"}]\nfor row in rows:\n    row.setdefault(\"status\",\"draft\")\nprint(rows)"
+  },
+  {
+    "prompt": "Move the desired ID to the start. Compare rows scanned with an indexed lookup in this model.",
+    "source": "rows = list(range(50))\nkey = 45\nindex = {i:i for i in rows}\nprint(\"Scan visits\", rows.index(key)+1, \"Lookup result\", index[key])"
+  },
+  {
+    "prompt": "Add another version without duplicating the document. How would you enforce a unique version number?",
+    "source": "docs = {7:\"Receipt\"}\nversions = [(7,1), (7,2)]\nprint([(docs[i], v) for i,v in versions])"
+  },
+  {
+    "prompt": "Toggle the simulated verifier result. Which response should the login page show on failure?",
+    "source": "verified = False  # simulated result from a password library\nprint(\"Start session\" if verified else \"Login failed\")"
+  },
+  {
+    "prompt": "Set the clock exactly at expiry. Explain the strict comparison.",
+    "source": "expires = 90\nfor now in [89, 90, 91]:\n    print(now, \"active\" if now < expires else \"expired\")"
+  },
+  {
+    "prompt": "Switch the current user. Verify only that user’s documents are listed.",
+    "source": "viewer = 2\nowners = {7:1, 8:2}\nprint([doc for doc, user in owners.items() if viewer == user])"
+  },
+  {
+    "prompt": "Add another owner and a missing ID. What should the access test assert?",
+    "source": "docs = {7:1}\nfor viewer,key,expected in [(1,7,True), (2,7,False)]:\n    assert (docs.get(key) == viewer) == expected\nprint(\"Access tests passed\")"
+  },
+  {
+    "prompt": "Mark another route as private and compare the review checklist.",
+    "source": "private = {\"upload\", \"download\"}\nreviewed = {\"upload\"}\nprint(\"Still to review\", private - reviewed)"
+  },
+  {
+    "prompt": "Add a write to one test and verify the next test still starts clean.",
+    "source": "def fresh_database():\n    return {1:\"fixture\"}\ndb = fresh_database()\ndb[2] = \"new\"\nprint(db, fresh_database())"
+  },
+  {
+    "prompt": "Move the source copy before the dependency install. What must rebuild after a source edit?",
+    "source": "layers = [\"base\",\"requirements\",\"install\",\"source\",\"start\"]\nprint(layers[layers.index(\"source\"):])"
+  },
+  {
+    "prompt": "Change the database health state. Is the API ready just because both containers exist?",
+    "source": "api_running = True\ndb_healthy = False\nprint(\"Ready\", api_running and db_healthy)"
+  },
+  {
+    "prompt": "Simulate a failed test and a passing rerun. Should the release step run?",
+    "source": "checks = {\"lint\":True, \"tests\":False}\nprint(\"Release\" if all(checks.values()) else \"Stop\")"
+  },
+  {
+    "prompt": "Add a missing configuration name. Print only missing names and use no credentials.",
+    "source": "required = {\"DB_URL\", \"API_KEY\"}\nconfigured = {\"DB_URL\"}\nprint(\"Missing\", required - configured)"
+  },
+  {
+    "prompt": "Change the forecast and compare it with the alert threshold. Does an alert stop spending?",
+    "source": "budget = 10\nforecast = 8\nprint(\"Notify\", forecast >= 0.8 * budget)"
+  },
+  {
+    "prompt": "Change the object prefix. Which documents appear in this simulated listing?",
+    "source": "keys = [\"a/1.pdf\", \"b/1.pdf\", \"a/2.pdf\"]\nprint([k for k in keys if k.startswith(\"a/\")])"
+  },
+  {
+    "prompt": "Increase the replica count. When does the connection pool exceed available slots?",
+    "source": "replicas, pool, slots = 3, 5, 20\nprint(\"Connections left\", slots - replicas * pool)"
+  },
+  {
+    "prompt": "Switch the candidate health status. Which container version serves traffic?",
+    "source": "current, candidate = \"v1\", \"v2\"\nhealthy = False\nprint(candidate if healthy else current)"
+  },
+  {
+    "prompt": "Add a failing health check after a deployment. Compare the failure count before and after.",
+    "source": "events = [(\"v1\",200), (\"v2\",503), (\"v2\",200)]\nfor version in [\"v1\", \"v2\"]:\n    print(version, sum(status >= 500 for v,status in events if v == version))"
+  }
+]

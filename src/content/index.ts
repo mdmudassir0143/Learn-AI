@@ -1,4 +1,6 @@
 import type { Lesson } from "@/lib/types";
+import { GUIDED } from "./guided";
+import early from "./early.json";
 import { lesson as l1 } from "./lessons/001";
 import { lesson as l2 } from "./lessons/002";
 import { lesson as l3 } from "./lessons/003";
@@ -50,7 +52,14 @@ import { lesson as l48 } from "./lessons/048";
 import { lesson as l49 } from "./lessons/049";
 
 /** Every written lesson, in order. Add new ones here. */
-export const LESSONS: Lesson[] = [l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, l35, l36, l37, l38, l39, l40, l41, l42, l43, l44, l45, l46, l47, l48, l49];
+export const LESSONS: Lesson[] = [l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, l35, l36, l37, l38, l39, l40, l41, l42, l43, l44, l45, l46, l47, l48, l49, ...GUIDED];
+// Append tasks so saved checkbox positions and previous completions remain valid.
+for (const [key, [title, task, evidence]] of Object.entries(early)) {
+  const i = Number(key) - 1, lesson = LESSONS[i];
+  LESSONS[i] = { ...lesson, build: { ...lesson.build,
+    tasks: [...lesson.build.tasks, title + ". " + task, evidence],
+  }};
+}
 export const lessonBy = (n: number) => LESSONS.find((l) => l.n === n);
 /** Lessons shown early. They can be read but not finished yet. */
-export const PREVIEWS = new Set<number>();
+export const PREVIEWS = new Set<number>(LESSONS.map(l=>l.n));

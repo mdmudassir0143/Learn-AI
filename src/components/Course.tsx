@@ -1,4 +1,5 @@
 "use client";
+import { PageTitle } from "./Grove";
 import Link from "next/link";
 import { useState } from "react";
 import { PHASES, TOTAL, WEEKS } from "@/lib/course";
@@ -6,14 +7,32 @@ import { useLearn } from "@/lib/learn";
 
 export function Course() {
   const L = useLearn();
+  const [query, search] = useState("");
+  const term = query.trim().toLowerCase().replace(/^lesson +/, "");
+  const matches = WEEKS.flatMap(w=>w.lessons.filter(l=>/^\d+$/.test(term) ? l.n === Number(term) :
+    L.named([l.title,...l.know,w.title].join(" ")).toLowerCase().includes(term)));
   const [phase, setPhase] = useState(() => PHASES.findIndex((p) => L.week.n <= p.to)), [week, setWeek] = useState(L.week.n);
   return (
     <div className="col gap">
       <div className="row between">
-        <div style={{ flex: "1 1 380px" }}><h1>Your course</h1><p className="read" style={{ marginTop: 8 }}>27 weeks of lessons in 6 phases. About {(TOTAL - L.finished.size) * 4} hours left, at your own pace. Open a week to see exactly what to learn and what to skip.</p></div>
+        <div style={{ flex: "1 1 380px" }}><PageTitle stage={2}>Your course</PageTitle><p className="read" style={{ marginTop: 8 }}>Six months · {L.finished.size} of {TOTAL} lessons complete · Five projects</p></div>
         {L.isWritten(L.next) && !L.toReview && <Link className="btn go" href={`/lesson/${L.next}`}>Go to lesson {L.next}</Link>}
       </div>
-      {PHASES.map((p, i) => {
+      <div className="col">
+        <label htmlFor="lesson-search">Find a lesson</label>
+        <input id="lesson-search" className="field" type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Lesson number, topic or tool" />
+        <details><summary className="small soft">Jump to a milestone</summary><div className="row small shortcuts">
+          {[[19,"First AI experiment"],[50,"LLMs"],[64,"Reranking"],[86,"Agents"],[96,"MCP"],[125,"Portfolio"]].map(([n,label])=><Link key={n} href={`/lesson/${n}`}>{n} · {label}</Link>)}
+        </div></details>
+      </div>
+      {term ? <div className="card col">
+        <p role="status">{matches.length} {matches.length===1?"lesson":"lessons"} found</p>
+        {matches.map(l=><div key={l.n} className="col lessonMatch" style={{paddingBlock:12,borderTop:"1px solid var(--line)"}}>
+          <Link href={`/lesson/${l.n}`}><strong>{l.n}. {L.named(l.title)}</strong></Link>
+          <p className="small soft">{L.named(l.know.join(" · "))}</p>
+        </div>)}
+        <button className="btn" onClick={()=>search("")}>Show all weeks</button>
+      </div> : PHASES.map((p, i) => {
         const weeks = WEEKS.filter((w) => w.n >= p.from && w.n <= p.to), all = weeks.flatMap((w) => w.lessons), open = phase === i;
         return (
           <section key={p.title} className="phase">

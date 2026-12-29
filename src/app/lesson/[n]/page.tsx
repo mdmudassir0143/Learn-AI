@@ -7,11 +7,12 @@ export const generateStaticParams = () => LESSONS.map((l) => ({ n: String(l.n) }
 type Props = { params: Promise<{ n: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  const l = lessonBy(Number((await params).n));
+  const n = Number((await params).n), l = lessonBy(n);
   return { title: l ? `Lesson ${l.n}: ${l.title}` : "Lesson" };
 }
 export default async function Page({ params }: Props) {
-  const lesson = lessonBy(Number((await params).n));
+  const n = Number((await params).n);
+  const lesson = lessonBy(n);
   if (!lesson) notFound();
   return <LessonView key={lesson.n} lesson={lesson} />;
 }

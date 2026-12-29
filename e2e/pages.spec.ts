@@ -15,7 +15,7 @@ test("projects: tick evidence, add a link, and see the totals move", async ({ pa
   await page.getByLabel("Tests", { exact: true }).check();
   await page.getByLabel("Link for Tests").fill("https://github.com/me/expenses/actions");
   await expect(page.getByRole("link", { name: "Open" })).toBeVisible();
-  await expect(page.getByLabel("Summary")).toContainText("1 of 22");
+  await expect(page.getByLabel("Summary")).toContainText("1 of 27");
   await expect(page.getByLabel("Summary")).toContainText("1 of 1");
   await page.getByRole("button", { name: /Enterprise agent system/ }).click();
   await expect(page.getByLabel("Traces", { exact: true })).toBeVisible();
@@ -43,7 +43,7 @@ test("library: group by topic, filter and search", async ({ page }) => {
   await page.goto("/library");
   await expect(page.getByRole("heading", { name: /Python and tools/ })).toBeVisible();
   await page.getByRole("button", { name: "Agents" }).click();
-  await expect(page.getByText("3 resources", { exact: true })).toBeVisible();
+  await expect(page.getByText("6 resources", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Model Context Protocol/ })).toBeVisible();
   await page.getByRole("button", { name: "All" }).click();
   await page.getByPlaceholder(/Find a resource/).fill("sql");

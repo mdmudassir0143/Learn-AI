@@ -1,11 +1,11 @@
 .hero { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: clamp(20px, 3vw, 30px); border-radius: 20px; background: var(--blue); color: #fff; }
 .heroText { flex: 1 1 360px; }
 .heroText h2 { margin: 6px 0 8px; font-size: clamp(21px, 2.4vw, 26px); color: #fff; }
-.heroText p { margin: 0; line-height: 1.5; color: #e4eafc; }
+.heroText p { margin: 0; line-height: 1.5; color: #e0efdc; }
 .kicker { font-size: 14px; font-weight: 700; }
-.heroActions { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; text-align: center; font-size: 14px; color: #e4eafc; }
+.heroActions { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; text-align: center; font-size: 14px; color: #e0efdc; }
 .heroActions :global(.btn) { border-color: #fff; }
-.ghost { background: transparent !important; color: #fff !important; border-color: #c8d4f7 !important; }
+.ghost { background: transparent !important; color: #fff !important; border-color: #c9dbc6 !important; }
 .ghost:hover { background: rgba(255, 255, 255, 0.12) !important; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
@@ -29,9 +29,9 @@
 .title span { font-size: 13px; color: var(--soft); }
 .title strong { font-size: 18px; }
 .tag { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
-.rec { background: #e4eafc; color: #1d3a9c; }
+.rec { background: #e0efdc; color: #12452e; }
 .opt { background: var(--side); color: var(--soft); }
-.top { background: #fdebdb; color: #8a4510; }
+.top { background: #fff1dc; color: #8a4510; }
 .price { min-width: 128px; font-size: 14px; font-weight: 700; }
 .price[data-free] { color: #1f6b4a; }
 .status { min-width: 104px; font-size: 14px; color: var(--soft); }

@@ -51,9 +51,12 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   await expect(page.getByRole("heading", { name: "Lesson 1 is done" })).toBeVisible();
 
   await page.reload();
+  await page.getByRole("button", {name:"Menu", exact:true}).click();
   await expect(page.getByText("1 of 130 lessons")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Start lesson 2" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Conditions, loops and reading user input" })).toBeVisible();
+  await page.getByRole("button", {name:"Menu", exact:true}).click();
   await expect(page.getByLabel("3 questions due")).toBeVisible();
   await page.getByRole("link", { name: "Practice" }).first().click();
   await expect(page.getByRole("heading", { name: "3 questions are waiting" })).toBeVisible();
@@ -63,15 +66,18 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   await expect(page.getByText("Question 1 of 3", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "From lesson 1" })).toBeVisible();
   const [first, ...rest] = one.practice;
-  await page.keyboard.press(String(first.right + 1));
+  const buttons = page.getByRole("group", { name: first.ask }).getByRole("button");
+  const pos = (await buttons.allTextContents()).findIndex(t => t.includes(first.options[first.right]));
+  expect(pos).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press(String(pos + 1));
   await expect(page.getByText(`Correct. ${first.why}`)).toBeVisible();
   await page.getByRole("button", { name: "Next question" }).click();
   for (const q of rest) { await option(page, q.ask, q.options[q.right]).click(); await page.getByRole("button", { name: /Next question|See results/ }).click(); }
   await expect(page.getByRole("heading", { name: "3 of 3 right" })).toBeVisible();
-  await expect(page.getByText("Proficient → Mastered")).toBeVisible();
+  await expect(page.getByText("Stays Proficient")).toBeVisible();
   await expect(page.getByRole("button", { name: /I missed|Keep going/ })).toHaveCount(0);
-  await expect(page.locator(".tabs .due")).toHaveCount(0);
-  await expect(page.locator(".skill", { hasText: "Python setup" })).toContainText("Mastered");
+  await expect(page.locator(".navigation .due")).toHaveCount(0);
+  await expect(page.locator(".skill", { hasText: "Python setup" })).toContainText("Proficient");
   await shot(page, "practice");
   await page.getByRole("button", { name: "Practise Python setup" }).click();
   const miss = one.practice[0];
@@ -84,12 +90,13 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
   await expect(page.getByRole("button", { name: "Redo the one I missed" })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("heading", { name: "You're up to date" })).toBeVisible();
-  await expect(page.getByText(/The next questions come back in 3 days/)).toBeVisible();
+  await expect(page.getByText(/The next questions come back tomorrow/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Practise 3 questions" })).toBeVisible();
   await shot(page, "practice-up-to-date");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "practice-up-to-date-phone");
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", {name:"More", exact:true}).click();
   await page.getByRole("link", { name: "Notes" }).first().click();
   await expect(page.getByText("Each project keeps its own packages.")).toBeVisible();
   expect(problems).toEqual([]);
@@ -97,9 +104,11 @@ test("do lesson 1 from start to finish, with real Python, and find it saved", as
 
 test("lessons open in order, and a pytest exercise runs in the browser", async ({ page }) => {
   await page.goto("/lesson/3");
-  await expect(page.getByText("This lesson opens when you finish lesson 2.")).toBeVisible();
+  await page.getByRole("button", {name:/^Finish,/}).click();
+  await expect(page.getByText("Finish lesson 2")).toBeVisible();
   await page.goto("/lesson/18");
-  await expect(page.getByText("This lesson opens when you finish lesson 17.")).toBeVisible();
+  await page.getByRole("button", {name:/^Finish,/}).click();
+  await expect(page.getByText("Finish lesson 17")).toBeVisible();
   await page.evaluate(() => {
     const at = "2026-12-10T10:00:00Z", recs: Record<string, unknown> = {};
     for (let i = 1; i <= 17; i++) recs[`lesson_progress|${i}`] = { v: { finished_at: at, explanation: "x" }, at: { finished_at: at, explanation: at } };
@@ -123,12 +132,12 @@ test("fits a phone, with no sideways scrolling", async ({ browser }) => {
     await shot(page, "phone" + path.replaceAll("/", "-"));
   }
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notes" })).toBeHidden();
-  await page.getByRole("button", { name: "Profile menu" }).click();
+  await page.getByRole("button", { name: "Menu" }).click();
   await shot(page, "phone-profile-menu");
-  await page.locator("#me-menu").getByRole("link", { name: "Notes" }).click();
+  await page.locator("#course-menu").getByRole("link", { name: "Notes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
-  await expect(page.locator("#me-menu")).toBeHidden();
-  await page.getByRole("button", { name: "Profile menu" }).click();
-  await page.locator("#me-menu").getByRole("link", { name: "Your account" }).click();
+  await expect(page.locator("#course-menu")).toBeHidden();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("#course-menu").getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/account$/);
 });

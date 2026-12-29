@@ -7,6 +7,7 @@ export type Package = "fastapi" | "httpx" | "sqlalchemy" | "bcrypt";
 export type CodeCheck = { prints?: string; inputs?: string[]; error?: string; files?: Record<string, string> };
 
 export type Topic = {
+  interactive?: { source:string; alternate:string; broken:string; target:string };
   short: string;
   head: string;
   concept: string[];
@@ -64,6 +65,7 @@ export type OrderExercise = {
 
 export type Aside = { name: string; why: string; when?: string };
 export type Lesson = {
+  workshop?: { source:string; experiment:string; project:string; proof:string; reference:{name:string;why:string;code:string} };
   n: number;
   title: string;
   skill: string;

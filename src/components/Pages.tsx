@@ -1,7 +1,9 @@
 "use client";
+import { PageTitle } from "./Grove";
 import Link from "next/link";
 import { useState } from "react";
 import { LIBRARY, PROJECTS, REVIEW_QUESTIONS, WEEKS, planned, weekOf } from "@/lib/course";
+import { CERTS } from "@/lib/certs";
 import { NO_REVIEW, saveEvidence, saveProduct, saveReview, useLearn, useSnapshot } from "@/lib/learn";
 import { signOut } from "@/lib/session";
 import { projectWeeks, TOPIC_ORDER, TOPICS } from "@/lib/shelf";
@@ -28,7 +30,7 @@ export function Projects() {
 
   return (
     <div className="col gap">
-      <div><h1>Projects</h1><p className="read" style={{ marginTop: 8 }}>Five projects that prove what you learned. Tick a piece of evidence only when someone else could open it and check, then add the link.</p></div>
+      <div><PageTitle stage={5}>Projects</PageTitle><p className="read" style={{ marginTop: 8 }}>Two foundation projects lead to three portfolio pieces. Show your document assistant, agent comparison and product feature. Tick a piece of evidence only when someone else could open it and check, then add the link.</p></div>
 
       {current && (
         <section className={c.hero} aria-label="Your project now">
@@ -46,9 +48,9 @@ export function Projects() {
       )}
 
       <section className={`${c.stats} ${s.tight}`} aria-label="Summary">
-        <div style={{ background: "#e1effc" }}><span>Evidence ticked</span><strong>{ticked} of {total}</strong><span>Across all five projects</span></div>
-        <div style={{ background: "#fdebdb" }}><span>Links added</span><strong>{linked} of {ticked}</strong><span>So someone else can open them</span></div>
-        <div style={{ background: "#fce8ef" }}><span>Projects complete</span><strong>{rows.filter((r) => r.complete).length} of {rows.length}</strong><span>Every piece of evidence ticked</span></div>
+        <div style={{ background: "#e2f1e2" }}><span>Evidence ticked</span><strong>{ticked} of {total}</strong><span>Across all five projects</span></div>
+        <div style={{ background: "#fff0d5" }}><span>Links added</span><strong>{linked} of {ticked}</strong><span>So someone else can open them</span></div>
+        <div style={{ background: "#fbe7e1" }}><span>Projects complete</span><strong>{rows.filter((r) => r.complete).length} of {rows.length}</strong><span>Every piece of evidence ticked</span></div>
       </section>
 
       <ol className={c.list}>
@@ -66,6 +68,9 @@ export function Projects() {
                 </button>
                 {isOpen && (
                   <div className={s.projectBody} id={`body-${p.id}`}>
+                    <div className="row"><strong>Project lessons</strong>
+                      {WEEKS.filter(w=>w.n>=p.from && w.n<=p.to).map(w=><Link key={w.n} href={`/lesson/${w.lessons.find(l=>!L.finished.has(l.n))?.n ?? w.lessons[0].n}`}>Week {w.n}</Link>)}
+                    </div>
                     <p className={s.why}>{p.why}{/^Weeks \d+ to \d+$/.test(p.when) ? "" : ` ${p.when}.`}</p>
                     <div>
                       {p.evidence.map((text, i) => {
@@ -89,33 +94,39 @@ export function Projects() {
   );
 }
 
-type NoteKind = "all" | "notes" | "words";
-const NOTE_FILTERS: [NoteKind, string][] = [["all", "Everything"], ["notes", "My notes"], ["words", "In my own words"]];
+type NoteKind = "all" | "notes" | "words" | "proof";
+const NOTE_FILTERS: [NoteKind, string][] = [["all", "Everything"], ["notes", "My notes"], ["words", "In my own words"], ["proof", "Evidence"]];
 
 export function Notes() {
   const { progress, named, next } = useLearn(), [find, setFind] = useState(""), [kind, setKind] = useState<NoteKind>("all"), [copied, setCopied] = useState<number>();
-  const all = Object.entries(progress).filter(([, p]) => p.note.trim() || p.explanation.trim()).map(([n, p]) => ({ n: +n, week: weekOf(+n).n, title: named(planned(+n)?.title ?? ""), note: p.note.trim(), words: p.explanation.trim() })).sort((a, b) => b.n - a.n);
+  const all = Object.entries(progress).filter(([, p]) => p.note.trim() || p.explanation.trim() || p.proof.trim()).map(([n, p]) => ({ n: +n, week: weekOf(+n).n, title: named(planned(+n)?.title ?? ""), note: p.note.trim(), words: p.explanation.trim(), proof:p.proof.trim() })).sort((a, b) => b.n - a.n);
   const q = find.trim().toLowerCase();
-  const notes = all.filter((x) => (kind === "all" || (kind === "notes" ? x.note : x.words)) && `${x.title} ${x.note} ${x.words}`.toLowerCase().includes(q));
+  const notes = all.filter((x) => (kind === "all" || (kind === "notes" ? x.note : x[kind])) && `lesson ${x.n} ${x.title} ${x.note} ${x.words} ${x.proof}`.toLowerCase().includes(q));
   const weeks = [...new Set(notes.map((x) => x.week))];
-  const copy = async (x: (typeof all)[number]) => { await navigator.clipboard?.writeText([`Lesson ${x.n}: ${x.title}`, x.note, x.words && `In my own words: ${x.words}`].filter(Boolean).join("\n\n")); setCopied(x.n); setTimeout(() => setCopied(undefined), 1500); };
+  const exportNotes = () => {
+    const md = notes.map(x => [`## Lesson ${x.n} — ${x.title}`, kind==="all"||kind==="notes"?x.note:"", (kind==="all"||kind==="words") && x.words && "### Explanation\n"+x.words, (kind==="all"||kind==="proof") && x.proof && "### Evidence\n"+x.proof].filter(Boolean).join("\n\n")).join("\n\n");
+    const url = URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
+    const a = document.createElement("a"); a.href=url; a.download="my-course-notes.md"; a.click(); URL.revokeObjectURL(url);
+  };
+  const copy = async (x: (typeof all)[number]) => { await navigator.clipboard?.writeText([`Lesson ${x.n}: ${x.title}`, x.note, x.words && `In my own words: ${x.words}`,x.proof && `Evidence: ${x.proof}`].filter(Boolean).join("\n\n")); setCopied(x.n); setTimeout(() => setCopied(undefined), 1500); };
 
   return (
     <div className="col gap">
-      <div><h1>Notes</h1><p className="read" style={{ marginTop: 8 }}>Everything you wrote in your lessons, newest first. Search it when you need a command or an idea again.</p></div>
+      <div><PageTitle stage={1}>Notes</PageTitle><p className="read" style={{ marginTop: 8 }}>Everything you wrote in your lessons, newest first. Search it when you need a command or an idea again.</p></div>
       {!all.length ? (
-        <section className={s.empty}><h2>Your notes will collect here</h2><p>Each lesson has a notes box, and every lesson ends with you explaining it in your own words. Both show up on this page.</p><Link className="btn go" href={`/lesson/${next}`}>Go to lesson {next}</Link></section>
+        <section className={s.empty}><h2>Your notes will collect here</h2><p>Each lesson has a notes box, and every lesson ends with you explaining it in your own words. Both show up on this page.</p><Link className="btn go" href={`/lesson/${Math.min(130,next)}`}>Go to lesson {Math.min(130,next)}</Link></section>
       ) : (
         <>
           <section className={`${c.stats} ${s.tight}`} aria-label="Summary">
-            <div style={{ background: "#e1effc" }}><span>Lessons with writing</span><strong>{all.length}</strong><span>Out of {Object.values(progress).filter((p) => p.finished_at).length} finished</span></div>
-            <div style={{ background: "#fdebdb" }}><span>Notes</span><strong>{all.filter((x) => x.note).length}</strong><span>From the notes box in each lesson</span></div>
-            <div style={{ background: "#fce8ef" }}><span>In your own words</span><strong>{all.filter((x) => x.words).length}</strong><span>Your explanation at the end of each lesson</span></div>
+            <div style={{ background: "#e2f1e2" }}><span>Lessons with writing</span><strong>{all.length}</strong><span>Out of {Object.values(progress).filter((p) => p.finished_at).length} finished</span></div>
+            <div style={{ background: "#fff0d5" }}><span>Notes</span><strong>{all.filter((x) => x.note).length}</strong><span>From the notes box in each lesson</span></div>
+            <div style={{ background: "#fbe7e1" }}><span>In your own words</span><strong>{all.filter((x) => x.words).length}</strong><span>Your explanation at the end of each lesson</span></div>
           </section>
           <div className={s.toolbar}>
             <div className={c.filters} role="group" aria-label="Show">{NOTE_FILTERS.map(([id, label]) => <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}</div>
             <div className={s.search}><label htmlFor="find" className="sr">Find a note</label><input id="find" className="field" type="search" placeholder="Find a note" value={find} onChange={(e) => setFind(e.target.value)} /></div>
           </div>
+          {notes.length>0 && <div className="row"><button className="btn" onClick={exportNotes}>Download matching notes</button><span className="soft small">Markdown file with the visible sections</span></div>}
           {weeks.map((w) => (
             <section key={w} className={s.week} aria-labelledby={`week-${w}`}>
               <h2 id={`week-${w}`}>Week {w}<span>{named(WEEKS.find((x) => x.n === w)?.title ?? "")}</span></h2>
@@ -123,8 +134,9 @@ export function Notes() {
                 <article key={x.n} className={s.note}>
                   <header><span className="soft">Lesson {x.n}</span><h3><Link href={`/lesson/${x.n}`}>{x.title}</Link></h3>
                     <button className={`btn ${s.copy}`} onClick={() => copy(x)} aria-label={`Copy lesson ${x.n} notes`}>{copied === x.n ? "Copied" : "Copy"}</button></header>
-                  {x.note && (kind !== "words") && <p className={s.noteText}>{x.note}</p>}
-                  {x.words && (kind !== "notes") && <div className={s.words}><strong>In your own words</strong><p>{x.words}</p></div>}
+                  {x.proof && (kind==="all"||kind==="proof") && <div className={s.words}><strong>Evidence</strong><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{x.proof}</p></div>}
+                  {x.note && (kind==="all"||kind==="notes") && <p className={s.noteText}>{x.note}</p>}
+                  {x.words && (kind==="all"||kind==="words") && <div className={s.words}><strong>In your own words</strong><p>{x.words}</p></div>}
                 </article>
               ))}
             </section>
@@ -139,25 +151,29 @@ export function Notes() {
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 export function Library() {
-  const { named } = useLearn(), [find, setFind] = useState(""), [topic, setTopic] = useState("All"), q = find.trim().toLowerCase();
+  const { named, written } = useLearn(), [find, setFind] = useState(""), [topic, setTopic] = useState("All"), q = find.trim().toLowerCase();
   const list = LIBRARY.filter((r) => (topic === "All" || TOPICS[r.name] === topic) && `${r.name} ${r.use}`.toLowerCase().includes(q));
   const groups = (topic === "All" && !q ? TOPIC_ORDER : ["All"]).map((t) => ({ t, items: t === "All" ? list : list.filter((r) => TOPICS[r.name] === t) })).filter((g) => g.items.length);
   const shelf = (items: typeof LIBRARY) => (
     <ul className={s.shelf}>
       {items.map((r) => (
-        <li key={r.url}>
+        <li key={r.name}>
           <a href={r.url} target="_blank" rel="noopener noreferrer" className={s.book}>
             <span className={s.host}>{host(r.url)}<svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M9 7h8v8" /></svg></span>
             <strong>{r.name}</strong>
             <span className={s.use}>{named(r.use)}</span>
           </a>
+          {written.some(l=>l.reading===r.name) && <details style={{padding:"8px 12px"}}>
+            <summary>Related lessons</summary>
+            {written.filter(l=>l.reading===r.name).map(l=><p key={l.n} style={{marginBlock:10}}><Link href={`/lesson/${l.n}`}>{l.n}. {named(l.title)}</Link></p>)}
+          </details>}
         </li>
       ))}
     </ul>
   );
   return (
     <div className="col gap">
-      <div><h1>Library</h1><p className="read" style={{ marginTop: 8 }}>For looking things up. You never need to read these from start to finish, because each lesson links to the exact section it uses.</p></div>
+      <div><PageTitle stage={3}>Library</PageTitle><p className="read" style={{ marginTop: 8 }}>For looking things up. You never need to read these from start to finish, because each lesson links to the exact section it uses.</p></div>
       <div className={s.toolbar}>
         <div className={c.filters} role="group" aria-label="Topic">{["All", ...TOPIC_ORDER].map((t) => <button key={t} aria-pressed={topic === t} onClick={() => setTopic(t)}>{t}</button>)}</div>
         <div className={s.search}><label htmlFor="find" className="sr">Find a resource</label><input id="find" className="field" type="search" placeholder="Find a resource, like SQL or agents" value={find} onChange={(e) => setFind(e.target.value)} /></div>
@@ -175,13 +191,14 @@ export function Library() {
 
 export function Review({ n }: { n: number }) {
   const L = useLearn(), week = WEEKS.find((w) => w.n === n), r = L.reviews[n] ?? NO_REVIEW;
-  if (!week || !week.lessons.every((l) => L.finished.has(l.n))) return <div className="col gap start"><h1>Week {n} review</h1><p>This opens when you finish the last lesson of week {n}.</p><Link className="btn go" href="/">Back to your path</Link></div>;
+  if (!week || !week.lessons.every((l) => L.finished.has(l.n))) return <div className="col gap start"><PageTitle stage={7}>Week {n} review</PageTitle><p>This opens when you finish the last lesson of week {n}.</p><Link className="btn go" href="/">Back to your path</Link></div>;
   return (
     <div className="col gap">
-      <div><h1>Week {n} review</h1><p className="read" style={{ marginTop: 8 }}>{L.named(week.title)}. This week&apos;s goal: {L.named(week.goal)}</p></div>
+      <div><PageTitle stage={7}>Week {n} review</PageTitle><p className="read" style={{ marginTop: 8 }}>{L.named(week.title)}. This week&apos;s goal: {L.named(week.goal)}</p></div>
+      {CERTS.some(c=>c.week===n) && <Link href="/certifications">Explore optional credentials for week {n}</Link>}
       <details><summary>What you wrote this week</summary><div className="col" style={{ marginTop: 12 }}>{week.lessons.map((l) => <p key={l.n} style={{ overflowWrap: "anywhere" }}><strong>{L.named(l.title)}</strong><br />{L.progress[l.n].explanation}</p>)}</div></details>
       <div className="grid big">{REVIEW_QUESTIONS.map((q, i) => <div key={q} className="col"><label htmlFor={`q${i}`}>{q}</label><textarea id={`q${i}`} className="field" rows={4} maxLength={5000} value={r.answers[i] ?? ""} onChange={(e) => saveReview(n, { answers: { ...r.answers, [i]: e.target.value } })} /></div>)}</div>
-      <div className="tint row" style={{ background: "#fbe3ec", flexDirection: "row", alignItems: "center" }}><h2 style={{ flex: "1 1 280px" }}>How well could you do this week again without help?</h2>
+      <div className="tint row" style={{ background: "#e2f1e2", flexDirection: "row", alignItems: "center" }}><h2 style={{ flex: "1 1 280px" }}>How well could you do this week again without help?</h2>
         <div className="rate">{[1, 2, 3, 4, 5].map((x) => <button key={x} aria-pressed={r.rating === x} aria-label={`${x} out of 5`} onClick={() => saveReview(n, { rating: x })}>{x}</button>)}</div><p style={{ flex: "1 1 100%" }}>1 means not without help. 5 means easily.</p></div>
       <div className="row" style={{ justifyContent: "flex-end" }}><p role="status">{r.finished_at ? `Week ${n} is finished.` : r.rating ? "" : "Choose a rating to finish."}</p>
         {r.finished_at ? <Link className="btn go" href="/">Back to your path</Link> : <button className="btn go" disabled={!r.rating} onClick={() => saveReview(n, { finished_at: new Date().toISOString() })}>Finish week {n}</button>}</div>
@@ -199,7 +216,7 @@ export function Account() {
   };
   return (
     <div className="col wide" style={{ maxWidth: 680 }}>
-      <h1>Your account</h1>
+      <PageTitle stage={1}>Your account</PageTitle>
       {device ? <section className="col"><h2 style={{ fontSize: 24 }}>Sign-in</h2><p>Sign-in is not set up yet, so your work is saved in this browser only. Clearing the browser&apos;s data would delete it. When sign-in is ready, this work moves into your account.</p></section>
         : <section className="col start"><h2 style={{ fontSize: 24 }}>Sign-in</h2><p>You signed in with {how}. Sign in the same way on your phone to carry on from the same step.</p><button className="btn" disabled={busy} onClick={leave}>Sign out</button><p role="alert">{message}</p></section>}
       <section className="col"><h2 style={{ fontSize: 24 }}>Who can see your work</h2><p>{device ? "Anyone who uses this browser on this computer." : "Other learners can't see your progress, answers or notes."}</p></section>

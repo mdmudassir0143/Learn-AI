@@ -46,10 +46,12 @@ test("notes move from laptop to phone, survive being offline, and stay private",
   const cloud: Cloud = { rows: {}, down: false };
   const laptop = await (await device(browser, cloud, "user-a")).newPage();
   await laptop.goto("/lesson/1");
+  await laptop.getByRole("button",{name:"Notes",exact:true}).click();
   await laptop.getByLabel(NOTE).fill("from the laptop");
   await expect(laptop.getByText("Saved to your account", { exact: true })).toBeAttached();
   const phone = await (await device(browser, cloud, "user-a")).newPage();
   await phone.goto("/lesson/1");
+  await phone.getByRole("button",{name:"Notes",exact:true}).click();
   await expect(phone.getByLabel(NOTE)).toHaveValue("from the laptop");
 
   cloud.down = true;
@@ -62,10 +64,12 @@ test("notes move from laptop to phone, survive being offline, and stay private",
   await phone.getByRole("button", { name: "Try again" }).click();
   await expect(phone.getByText("Saved to your account", { exact: true })).toBeAttached();
   await laptop.reload();
+  await laptop.getByRole("button",{name:"Notes",exact:true}).click();
   await expect(laptop.getByLabel(NOTE)).toHaveValue("written offline");
 
   const other = await (await device(browser, cloud, "user-b")).newPage();
   await other.goto("/lesson/1");
+  await other.getByRole("button",{name:"Notes",exact:true}).click();
   await expect(other.getByLabel(NOTE)).toHaveValue("");
 
   await phone.getByRole("button", { name: "Sign out" }).click();
@@ -77,6 +81,7 @@ test("work done before accounts existed moves into the account", async ({ browse
   const cloud: Cloud = { rows: {}, down: false }, at = "2026-12-01T10:00:00.000Z";
   const page = await (await device(browser, cloud, "user-a", { recs: { "lesson_progress|1": { v: { note: "early work" }, at: { note: at } } }, unsent: {} })).newPage();
   await page.goto("/lesson/1");
+  await page.getByRole("button",{name:"Notes",exact:true}).click();
   await expect(page.getByLabel(NOTE)).toHaveValue("early work");
   await expect.poll(() => cloud.rows["lesson_progress|user-a|1"]?.note).toBe("early work");
   expect(await page.evaluate(() => localStorage.getItem("learn:device"))).toBeNull();

@@ -43,9 +43,9 @@ test("skill levels follow lessons and practice", () => {
   expect(level({ ...EMPTY, topic: 1 })).toBe(1);
   expect(level(done)).toBe(3);
   expect(level({ ...done, answer_shown: true })).toBe(2);
-  expect(level(done, [ans(true, 1), ans(true, 2)])).toBe(4);
-  expect(level(done, [ans(false, 1), ans(true, 2), ans(false, 3)])).toBe(3);
-  expect(level(done, [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ans(false, i)))).toBe(1);
+  expect(level(done, [ans(true, 1), ans(true, 2)])).toBe(3);
+  expect(level(done, [ans(false, 1), ans(true, 2), ans(false, 3)])).toBe(2);
+  expect(level(done, [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ans(false, i)))).toBe(2);
   expect(level(done, [ans(true, 1, "11-0"), ans(true, 2, "11-1")])).toBe(3);
 });
 

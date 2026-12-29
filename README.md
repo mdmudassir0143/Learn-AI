@@ -2,7 +2,7 @@
 
 Live at https://learn-ai-bice.vercel.app. Every push to `main` on GitHub publishes it again.
 
-A self-paced AI engineering course: 130 lessons planned, lessons 1 to 4 written, 18 and 19 as previews.
+A self-paced AI engineering course: 130 four-hour sessions over six months. All lessons use Learn, Code, Build, Check and Finish. Any lesson can be previewed. Completion stays sequential. In Build, lessons 1–49 offer browser practice from browser-builds.json alongside the full project. Lessons 50–130 use guided.ts, cases.json, labs.json, integrations.ts and drills.ts in src/content. Python simulations run in a browser worker. Live integrations require a separate environment and provider access. Keep all IDs stable for saved progress. Use synthetic data and mark replays separately from live results.
 
 ## Start it on this computer
 
