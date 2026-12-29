@@ -7,7 +7,7 @@ const b64 = (x: unknown) => Buffer.from(JSON.stringify(x)).toString("base64url")
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 
 /** A browser that is signed in, talking to a shared pretend database. */
-async function device(browser: Browser, cloud: Cloud, user: string | null, before?: object): Promise<BrowserContext> {
+async function device(browser: Browser, cloud: Cloud, user: string | null, before?: object, email?: string): Promise<BrowserContext> {
   const context = await browser.newContext({ baseURL: SITE });
   await context.route("http://standin.test/**", async (route) => {
     const req = route.request(), url = new URL(req.url());
@@ -22,7 +22,7 @@ async function device(browser: Browser, cloud: Cloud, user: string | null, befor
     return route.fulfill({ status: 201, headers: cors });
   });
   const exp = Math.floor(Date.now() / 1000) + 36000;
-  const session = user && { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user, exp })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: exp, user: { id: user, app_metadata: { provider: "google" }, user_metadata: {}, aud: "authenticated", created_at: "" } };
+  const session = user && { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user, exp })}.x`, refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: exp, user: { id: user, email, app_metadata: { provider: "google" }, user_metadata: {}, aud: "authenticated", created_at: "" } };
   await context.addInitScript(([session, before]) => {
     if (localStorage.getItem("test-ready")) return;
     localStorage.setItem("test-ready", "1");
@@ -31,6 +31,20 @@ async function device(browser: Browser, cloud: Cloud, user: string | null, befor
   }, [session, before] as const);
   return context;
 }
+
+test("Account shows the current Google email and clears it on sign-out", async ({ browser }) => {
+  const email = "learner.with.a.long.address+course@example.com";
+  const page = await (await device(browser, { rows: {}, down: false }, "user-a", undefined, email)).newPage();
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.goto("/account");
+  await expect(page.getByText(`Signed in with Google as ${email}`)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.reload();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByText(email)).toHaveCount(0);
+});
 
 test("a new visitor sees the sign-in page, and a failed sign-in is explained", async ({ browser }) => {
   const page = await (await device(browser, { rows: {}, down: false }, null)).newPage();
@@ -58,6 +72,7 @@ test("notes move from laptop to phone, survive being offline, and stay private",
   await phone.getByLabel(NOTE).fill("written offline");
   await expect(phone.getByText("Not saved to your account yet.")).toBeVisible({ timeout: 30_000 });
   await phone.goto("/account");
+  await expect(phone.getByText("Signed in with Google", { exact: true })).toBeVisible();
   await phone.getByRole("button", { name: "Sign out" }).click();
   await expect(phone.getByText("you are still signed in")).toBeVisible({ timeout: 30_000 });
   cloud.down = false;

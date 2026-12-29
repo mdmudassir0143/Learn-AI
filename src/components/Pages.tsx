@@ -207,7 +207,7 @@ export function Review({ n }: { n: number }) {
 }
 
 export function Account() {
-  const { status, how, data } = useSnapshot(), { product } = useLearn(), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
+  const { status, how, email, data } = useSnapshot(), { product } = useLearn(), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
   const device = status === "device";
   const leave = async () => { setBusy(true); setMessage(""); if (!(await signOut())) setMessage("Some changes are not saved to your account yet, so you are still signed in. Check your connection and try again."); setBusy(false); };
   const download = () => {
@@ -218,7 +218,15 @@ export function Account() {
     <div className="col wide" style={{ maxWidth: 680 }}>
       <PageTitle stage={1}>Your account</PageTitle>
       {device ? <section className="col"><h2 style={{ fontSize: 24 }}>Sign-in</h2><p>Sign-in is not set up yet, so your work is saved in this browser only. Clearing the browser&apos;s data would delete it. When sign-in is ready, this work moves into your account.</p></section>
-        : <section className="col start"><h2 style={{ fontSize: 24 }}>Sign-in</h2><p>You signed in with {how}. Sign in the same way on your phone to carry on from the same step.</p><button className="btn" disabled={busy} onClick={leave}>Sign out</button><p role="alert">{message}</p></section>}
+        : <section className="col start">
+            <h2 style={{ fontSize: 24 }}>Sign-in</h2>
+            <p style={{ maxWidth: "100%", overflowWrap: "anywhere" }}>
+              Signed in{how && ` with ${how}`}{email && <> as <strong>{email}</strong></>}
+            </p>
+            <p className="soft">Use the same account on your phone to continue where you left off.</p>
+            <button className="btn" disabled={busy} onClick={leave}>Sign out</button>
+            {message && <p role="alert">{message}</p>}
+          </section>}
       <section className="col"><h2 style={{ fontSize: 24 }}>Who can see your work</h2><p>{device ? "Anyone who uses this browser on this computer." : "Other learners can't see your progress, answers or notes."}</p></section>
       <section className="col"><h2 style={{ fontSize: 24 }}>Your real product</h2><label htmlFor="product" style={{ fontWeight: 400 }}>Weeks 24 and 25 are spent building for a real product. Which one is yours?</label><input id="product" className="field" style={{ maxWidth: 420 }} maxLength={100} value={product} onChange={(e) => saveProduct(e.target.value)} /><p className="soft">The course uses this name in your lessons and projects.</p></section>
       <section className="col start"><h2 style={{ fontSize: 24 }}>Your data</h2><p>Download everything you have written and finished, as one file.</p><button className="btn" onClick={download}>Download my data</button></section>

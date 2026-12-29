@@ -10,6 +10,7 @@ export type Sync = "saved" | "saving" | "failed" | "full";
 export type Snapshot = {
   status: "loading" | "signed-out" | "account" | "device";
   how: string;
+  email: string;
   sync: Sync;
   signInError: string;
   data: RecordState;
@@ -17,7 +18,7 @@ export type Snapshot = {
 
 const DEVICE = "learn:device";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const loading: Snapshot = { status: "loading", how: "", sync: "saved", signInError: "", data: emptyState() };
+const loading: Snapshot = { status: "loading", how: "", email: "", sync: "saved", signInError: "", data: emptyState() };
 
 let snap = loading, db: SupabaseClient | null = null, user = "", begun = false;
 let sending = false, again = false, lastPull = 0;
@@ -53,14 +54,21 @@ function begin() {
   // Supabase must not be called from inside this callback, so the work starts just after it.
   db.auth.onAuthStateChange((_, session) => setTimeout(() => {
     const next = session?.user.id ?? "";
-    if (next && next !== user) void open(next, session?.user.app_metadata.provider ?? "");
-    else if (!next) { user = ""; set({ status: "signed-out", data: emptyState() }); }
+    const email = session?.user.email ?? "";
+    if (!next) {
+      user = "";
+      set({ status: "signed-out", how: "", email: "", data: emptyState() });
+    } else if (next !== user) {
+      void open(next, session?.user.app_metadata.provider ?? "", email);
+    } else if (email !== snap.email) {
+      set({ email });
+    }
   }));
   addEventListener("online", () => void send());
   addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - lastPull > 30_000) { lastPull = 0; void send(); } });
 }
 
-async function open(id: string, provider: string) {
+async function open(id: string, provider: string, email: string) {
   user = id;
   lastPull = 0;
   let data = load(localStorage, place());
@@ -71,7 +79,7 @@ async function open(id: string, provider: string) {
   }
   const known = Object.keys(data.recs).length > 0;
   const how = provider === "google" ? "Google" : provider;
-  set({ data, how, status: known ? "account" : "loading" });
+  set({ data, how, email, status: known ? "account" : "loading" });
   await send();
   if (user === id) set({ status: "account" });
 }
